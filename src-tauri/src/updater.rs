@@ -327,6 +327,17 @@ pub fn open_releases_page() -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// The installers take their version from package.json (0.7.0's were called 0.6.0), and the
+    /// app from Cargo.toml.
+    #[test]
+    fn every_place_has_the_same_version() {
+        let json = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap()["version"].as_str().unwrap().to_string();
+        assert_eq!(json(include_str!("../../package.json")), env!("CARGO_PKG_VERSION"));
+        assert_eq!(json(include_str!("../../package-lock.json")), env!("CARGO_PKG_VERSION"));
+        assert_eq!(json(include_str!("../tauri.conf.json")), "../package.json");
+        assert!(include_str!("../../CHANGELOG.md").lines().any(|l| l == concat!("## ", env!("CARGO_PKG_VERSION"))));
+    }
+
     #[test]
     fn versions_compare_by_number() {
         assert!(version_of("v0.10.0").unwrap() > version_of("v0.9.3").unwrap());
