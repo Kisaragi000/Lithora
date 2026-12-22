@@ -141,9 +141,9 @@ signatures, printing and more on top.
 
 ### Releases
 
-Raise the version number in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`,
-`src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`, add a section for it at the top of
-[CHANGELOG.md](CHANGELOG.md), then merge to `main`. GitHub Actions builds the Windows and Linux
+Raise the version number in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml` and
+`src-tauri/Cargo.lock` (the installers take theirs from `package.json`, and a test checks that
+they agree), add a section for it at the top of [CHANGELOG.md](CHANGELOG.md), then merge to `main`. GitHub Actions builds the Windows and Linux
 installers and publishes the release with that section as its notes, and the app's update
 button picks it up. Merges that keep the version number don't publish anything.
 

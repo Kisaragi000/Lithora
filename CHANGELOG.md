@@ -3,6 +3,11 @@
 Each version's notes also appear on its [release page](https://github.com/Kisaragi000/Lithora/releases)
 and in Lithora's update prompt.
 
+## 0.7.1
+
+- The 0.7.0 installers and packages called themselves 0.6.0. This version has the right number,
+  so that updates install as they should. Everything new in 0.7.0 is in it.
+
 ## 0.7.0
 
 **Snapping**
