@@ -30,7 +30,7 @@ export function Modal({
   }, [onClose]);
   return createPortal(
     <div
-      className="fixed inset-0 z-[200] flex items-start justify-center bg-[#083B69]/25 p-4 pt-[8vh]"
+      className="fixed inset-0 z-[200] flex items-start justify-center bg-scrim p-4 pt-[8vh]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -38,7 +38,7 @@ export function Modal({
       <div
         role="dialog"
         aria-label={title}
-        className={`flex max-h-[86vh] max-w-full flex-col rounded-xl border border-slate-200 bg-white shadow-2xl ${width}`}
+        className={`flex max-h-[86vh] max-w-full flex-col rounded-xl border border-slate-200 bg-surface shadow-2xl ${width}`}
         onKeyDown={(e) => {
           // Enter in a text box presses the dialog's main button, as in Word.
           const box = e.target as HTMLElement;
@@ -51,13 +51,13 @@ export function Modal({
         }}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
-          <h2 className="text-[14px] font-semibold text-[#083B69]">{title}</h2>
+          <h2 className="text-[14px] font-semibold text-ink">{title}</h2>
           <button type="button" onClick={onClose} className="rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-auto px-4 py-3 text-[13px] text-slate-700">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-slate-200 bg-[#FBF8F0] px-4 py-2.5">{footer}</div>}
+        {footer && <div className="flex justify-end gap-2 border-t border-slate-200 bg-ivory px-4 py-2.5">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -71,7 +71,7 @@ export function PrimaryButton({ children, onClick, disabled }: { children: React
       data-primary
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#083B69] px-3.5 text-[13px] font-medium text-white hover:bg-[#0B4A84] disabled:opacity-40"
+      className="inline-flex h-8 items-center gap-1.5 rounded-md bg-action px-3.5 text-[13px] font-medium text-white hover:bg-action-hover disabled:opacity-40"
     >
       {children}
     </button>
@@ -86,14 +86,14 @@ export function SecondaryButton({ children, onClick, disabled, title }: { childr
       aria-label={title}
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-surface px-3.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
     >
       {children}
     </button>
   );
 }
 
-const field = 'h-8 rounded-md border border-slate-300 bg-white px-2 text-[13px] focus:border-[#376FA3] focus:outline-none';
+const field = 'h-8 rounded-md border border-slate-300 bg-surface px-2 text-[13px] focus:border-brand focus:outline-none';
 
 export function PrintDialog({
   t,
@@ -150,7 +150,7 @@ export function PrintDialog({
   };
   const radio = (value: PrintOptions['range'], label: string, disabled?: boolean) => (
     <label className={`flex items-center gap-2 ${disabled ? 'opacity-40' : ''}`}>
-      <input type="radio" name="range" disabled={disabled} checked={opts.range === value} onChange={() => set({ range: value })} className="accent-[#376FA3]" />
+      <input type="radio" name="range" disabled={disabled} checked={opts.range === value} onChange={() => set({ range: value })} className="accent-brand" />
       {label}
     </label>
   );
@@ -201,7 +201,7 @@ export function PrintDialog({
             />
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={opts.collate} onChange={(e) => set({ collate: e.target.checked })} className="accent-[#376FA3]" />
+            <input type="checkbox" checked={opts.collate} onChange={(e) => set({ collate: e.target.checked })} className="accent-brand" />
             {t.collate}
           </label>
         </div>
@@ -211,7 +211,7 @@ export function PrintDialog({
           {radio('current', `${t.currentPage} (${currentPage + 1})`)}
           {radio('selection', t.selectionPages, !hasSelection)}
           <label className="flex items-center gap-2">
-            <input type="radio" name="range" checked={opts.range === 'custom'} onChange={() => set({ range: 'custom' })} className="accent-[#376FA3]" />
+            <input type="radio" name="range" checked={opts.range === 'custom'} onChange={() => set({ range: 'custom' })} className="accent-brand" />
             {t.customPages}
             <input
               value={opts.pages ?? ''}
@@ -232,7 +232,7 @@ export function PrintDialog({
           </select>
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={opts.grayscale} onChange={(e) => set({ grayscale: e.target.checked })} className="accent-[#376FA3]" />
+          <input type="checkbox" checked={opts.grayscale} onChange={(e) => set({ grayscale: e.target.checked })} className="accent-brand" />
           {t.grayscale}
         </label>
       </div>
@@ -354,7 +354,7 @@ export function WordCountDialog({ t, info, onClose }: { t: Strings; info: WordCo
           {rows.map(([label, n]) => (
             <tr key={label} className="border-b border-slate-100 last:border-0">
               <td className="py-1.5">{label}</td>
-              <td className="py-1.5 text-right font-medium tabular-nums text-[#083B69]">{n.toLocaleString()}</td>
+              <td className="py-1.5 text-right font-medium tabular-nums text-ink">{n.toLocaleString()}</td>
             </tr>
           ))}
         </tbody>
@@ -410,7 +410,7 @@ export function TextDialog({
           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit();
         }}
         rows={5}
-        className="w-full resize-y rounded-md border border-slate-300 p-2 text-[13px] focus:border-[#376FA3] focus:outline-none"
+        className="w-full resize-y rounded-md border border-slate-300 p-2 text-[13px] focus:border-brand focus:outline-none"
       />
     </Modal>
   );

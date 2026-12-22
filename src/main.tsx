@@ -1,6 +1,7 @@
 import {lazy, Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
 import './index.css';
+import {startTheme} from './desktop/theme';
 // The interface fonts ship inside the app, so nothing is fetched from the internet.
 import '@fontsource/plus-jakarta-sans/400.css';
 import '@fontsource/plus-jakarta-sans/500.css';
@@ -16,6 +17,8 @@ import '@fontsource/noto-sans-armenian/700.css';
 // which only exists inside the Tauri shell. In a plain browser, point people to the installers.
 const DesktopApp = lazy(() => import('./desktop/DesktopApp').then((m) => ({default: m.DesktopApp})));
 const isDesktop = '__TAURI_INTERNALS__' in window;
+
+if (isDesktop) startTheme();
 
 function BrowserNotice() {
   return (

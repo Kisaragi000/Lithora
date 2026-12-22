@@ -65,7 +65,7 @@ export function ProofreadPanel({
       key={k}
       type="button"
       onClick={() => setFilter(k)}
-      className={`rounded-full px-2 py-0.5 text-[12px] ${filter === k ? 'bg-[#083B69] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+      className={`rounded-full px-2 py-0.5 text-[12px] ${filter === k ? 'bg-action text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
     >
       {label} {issues ? count(k) : ''}
     </button>
@@ -86,7 +86,7 @@ export function ProofreadPanel({
             type="button"
             disabled={fixable.length === 0}
             onClick={() => onFixAll(fixable)}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-[#083B69] px-2 py-1.5 text-[12px] font-medium text-white hover:bg-[#0B4A84] disabled:opacity-40"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-action px-2 py-1.5 text-[12px] font-medium text-white hover:bg-action-hover disabled:opacity-40"
           >
             <WandSparkles className="h-3.5 w-3.5" /> {t.fixAllSpelling} {fixable.length > 0 ? `(${fixable.length})` : ''}
           </button>
@@ -108,12 +108,12 @@ export function ProofreadPanel({
         {issues === null && <p className="px-1 py-2 text-[12px] text-slate-500">{t.proofreadChecking}</p>}
         {issues !== null && shown.length === 0 && (
           <p className="flex items-center gap-2 px-1 py-2 text-[12px] text-slate-500">
-            <SpellCheck2 className="h-4 w-4 text-[#376FA3]" /> {t.proofreadClean}
+            <SpellCheck2 className="h-4 w-4 text-brand" /> {t.proofreadClean}
           </p>
         )}
         <ul className="flex flex-col gap-1.5">
           {shown.map((issue, n) => (
-            <li key={`${n}|${issue.text}|${issue.message}`} className="rounded-lg border border-slate-200 bg-white p-2 hover:border-[#6C9FCB]">
+            <li key={`${n}|${issue.text}|${issue.message}`} className="rounded-lg border border-slate-200 bg-surface p-2 hover:border-[#6C9FCB]">
               <button type="button" className="block w-full text-left" onClick={() => onSelect(issue)}>
                 <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                   <span className={`h-1.5 w-1.5 rounded-full ${KIND_COLORS[issue.kind]}`} />
@@ -134,7 +134,7 @@ export function ProofreadPanel({
                     key={k}
                     type="button"
                     onClick={() => onFix(issue, s)}
-                    className="rounded-md bg-[#376FA3]/10 px-2 py-0.5 text-[12px] font-medium text-[#083B69] hover:bg-[#376FA3]/20"
+                    className="rounded-md bg-brand/10 px-2 py-0.5 text-[12px] font-medium text-ink hover:bg-brand/20"
                   >
                     {suggestionLabel(t, s)}
                   </button>

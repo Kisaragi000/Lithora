@@ -215,7 +215,7 @@ function FontPicker({
       onClick={() => pick(name)}
       title={installed.has(name) ? undefined : `${name} (${t.fontSubstituted})`}
       className={`block w-full cursor-pointer truncate rounded-md px-2.5 py-1.5 text-left text-[15px] leading-6 hover:bg-[#6C9FCB]/20 ${
-        name === value ? 'bg-[#376FA3]/15 text-[#083B69]' : 'text-slate-800'
+        name === value ? 'bg-brand/15 text-ink' : 'text-slate-800'
       }`}
       // Long font lists: rows off screen aren't drawn until scrolled to.
       style={{ fontFamily: previewFamily(name), contentVisibility: 'auto', containIntrinsicSize: 'auto 36px' }}
@@ -234,7 +234,7 @@ function FontPicker({
         disabled={disabled}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => (open ? close() : setOpen(true))}
-        className="inline-flex h-8 w-44 shrink-0 items-center justify-between gap-1 rounded-md border border-slate-300 bg-white px-2 text-[13px] text-slate-800 hover:border-[#6C9FCB] disabled:opacity-35"
+        className="inline-flex h-8 w-44 shrink-0 items-center justify-between gap-1 rounded-md border border-slate-300 bg-surface px-2 text-[13px] text-slate-800 hover:border-[#6C9FCB] disabled:opacity-35"
       >
         <span className="truncate" style={value ? { fontFamily: previewFamily(value) } : undefined}>
           {value || '—'}
@@ -254,16 +254,16 @@ function FontPicker({
               }
             }}
             placeholder={t.searchFonts}
-            className="mb-1.5 h-8 w-full rounded-md border border-slate-300 px-2 text-[13px] focus:border-[#376FA3] focus:outline-none"
+            className="mb-1.5 h-8 w-full rounded-md border border-slate-300 px-2 text-[13px] focus:border-brand focus:outline-none"
           />
           {common.length > 0 && (
             <>
-              <div className="px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-[#376FA3]">{t.commonFonts}</div>
+              <div className="px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-brand">{t.commonFonts}</div>
               {common.map((name) => row(name, `c-${name}`))}
               <div className="my-1.5 h-px bg-slate-200" />
             </>
           )}
-          <div className="px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-[#376FA3]">{t.allFonts}</div>
+          <div className="px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-brand">{t.allFonts}</div>
           {all.map((name) => row(name, `a-${name}`))}
         </FloatingPanel>
       )}
@@ -303,7 +303,7 @@ function PresetThumb({ p }: { p: LayoutPreset }) {
   const cols = Array.from({ length: p.columns });
   return (
     <div className="flex h-11 w-11 shrink-0 items-center justify-center">
-      <div className="relative border border-slate-400 bg-white" style={{ width: pw * scale, height: ph * scale }}>
+      <div className="paper relative border border-slate-400 bg-surface" style={{ width: pw * scale, height: ph * scale }}>
         <div
           className="absolute flex gap-[2px]"
           style={{ left: m.left * scale, right: m.right * scale, top: m.top * scale, bottom: m.bottom * scale }}
@@ -336,7 +336,7 @@ function TablePicker({ t, onPick }: { t: Strings; onPick(rows: number, cols: num
               aria-label={`${c} × ${r}`}
               onMouseEnter={() => setHover([r, c])}
               onClick={() => onPick(r, c)}
-              className={`h-4 w-4 rounded-[2px] border ${on ? 'border-[#376FA3] bg-[#6C9FCB]/40' : 'border-slate-300 bg-white'}`}
+              className={`h-4 w-4 rounded-[2px] border ${on ? 'border-brand bg-[#6C9FCB]/40' : 'border-slate-300 bg-surface'}`}
             />
           );
         })}
@@ -373,7 +373,7 @@ function PageNumberMenu({
         <div className="flex w-60 flex-col">
           {(['top', 'bottom', ...(current ? ['current'] : [])] as const).map((position) => (
             <div key={position} className="mb-1">
-              <div className="px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-[#376FA3]">
+              <div className="px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-brand">
                 {position === 'top' ? t.pageNumberTop : position === 'bottom' ? t.pageNumberBottom : t.insertBtn}
               </div>
               <div className="flex gap-1 px-1">
@@ -394,7 +394,7 @@ function PageNumberMenu({
             </div>
           ))}
           <label className="mt-1 flex items-center gap-2 px-2 py-1 text-[13px] text-slate-700">
-            <input type="checkbox" checked={xOfY} onChange={(e) => setXOfY(e.target.checked)} className="accent-[#376FA3]" />
+            <input type="checkbox" checked={xOfY} onChange={(e) => setXOfY(e.target.checked)} className="accent-brand" />
             {t.pageNumberXofY}
           </label>
         </div>
@@ -456,8 +456,8 @@ export const Ribbon = React.memo(function Ribbon({
   const fontOptions = fontValue && !fonts.includes(fontValue) ? [fontValue, ...fonts] : fonts;
 
   return (
-    <div className="shrink-0 border-b border-slate-200 bg-white select-none">
-      <div className="flex items-end gap-1 border-b border-slate-200 bg-[#F7F8FB] px-3 pt-1.5">
+    <div className="shrink-0 border-b border-slate-200 bg-surface select-none">
+      <div className="flex items-end gap-1 border-b border-slate-200 bg-bar px-3 pt-1.5">
         {tabs.map(([key, label, contextual]) => (
           <button
             key={key}
@@ -466,10 +466,10 @@ export const Ribbon = React.memo(function Ribbon({
             onClick={() => setTab(key)}
             className={`-mb-px rounded-t-md px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
               tab === key
-                ? `border-x border-t border-slate-200 bg-white ${contextual ? 'text-[#5B4B9A]' : 'text-[#083B69]'}`
+                ? `border-x border-t border-slate-200 bg-surface ${contextual ? 'text-plum' : 'text-ink'}`
                 : contextual
-                  ? 'text-[#5B4B9A] hover:text-[#3F3270]'
-                  : 'text-slate-600 hover:text-[#083B69]'
+                  ? 'text-plum hover:text-plum-deep'
+                  : 'text-slate-600 hover:text-ink'
             } ${contextual ? 'bg-[#B9AEDC]/25' : ''}`}
           >
             {label}
@@ -583,7 +583,7 @@ export const Ribbon = React.memo(function Ribbon({
               disabled={none}
               value={f?.size ?? ''}
               onChange={(e) => onCommand('format.size', { size: Number(e.target.value) })}
-              className="ml-1 h-8 w-16 shrink-0 rounded-md border border-slate-300 bg-white px-1.5 text-[13px] text-slate-800 focus:border-[#376FA3] focus:outline-none"
+              className="ml-1 h-8 w-16 shrink-0 rounded-md border border-slate-300 bg-surface px-1.5 text-[13px] text-slate-800 focus:border-brand focus:outline-none"
             >
               {f?.size == null && <option value="" />}
               {(f?.size != null && !SIZES.includes(f.size) ? [f.size, ...SIZES] : SIZES).map((size) => (
@@ -801,9 +801,9 @@ export const Ribbon = React.memo(function Ribbon({
               [
                 ['Normal', t.normal, 'text-[13px]'],
                 ['Title', t.titleStyle, 'text-[15px] font-light'],
-                ['Heading1', t.heading1, 'text-[14px] font-semibold text-[#083B69]'],
-                ['Heading2', t.heading2, 'text-[13px] font-semibold text-[#376FA3]'],
-                ['Heading3', t.heading3, 'text-[12px] font-semibold text-[#376FA3]'],
+                ['Heading1', t.heading1, 'text-[14px] font-semibold text-ink'],
+                ['Heading2', t.heading2, 'text-[13px] font-semibold text-brand'],
+                ['Heading3', t.heading3, 'text-[12px] font-semibold text-brand'],
               ] as const
             ).map(([id, label, look]) => (
               <Btn wide key={id} title={label} active={style === id} disabled={none} onClick={() => onCommand('para.style', { style: id })}>
@@ -816,9 +816,9 @@ export const Ribbon = React.memo(function Ribbon({
                   {(
                     [
                       ['Subtitle', t.subtitle, 'text-[14px] text-slate-500'],
-                      ['Heading4', t.heading4, 'text-[13px] font-semibold italic text-[#376FA3]'],
+                      ['Heading4', t.heading4, 'text-[13px] font-semibold italic text-brand'],
                       ['Quote', t.quote, 'text-[13px] italic text-slate-600'],
-                      ['IntenseQuote', t.intenseQuote, 'text-[13px] italic text-[#376FA3]'],
+                      ['IntenseQuote', t.intenseQuote, 'text-[13px] italic text-brand'],
                       ['NoSpacing', t.noSpacing, 'text-[13px]'],
                       ['ListParagraph', t.listParagraph, 'text-[13px] pl-3'],
                     ] as const
@@ -1149,7 +1149,7 @@ export const Ribbon = React.memo(function Ribbon({
 
         {tab === 'layout' && (
           <>
-            <Popover title={t.presets} disabled={none} label={<span className="px-1 font-medium text-[#083B69]">{t.presets}</span>}>
+            <Popover title={t.presets} disabled={none} label={<span className="px-1 font-medium text-ink">{t.presets}</span>}>
               {(close) => (
                 <div className="grid w-[420px] grid-cols-2 gap-1">
                   {LAYOUT_PRESETS.map((p) => (

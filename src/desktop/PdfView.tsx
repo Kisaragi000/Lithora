@@ -1225,7 +1225,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
 
   const frame = (page: number, r: Rect, handles: boolean, onDown: (e: React.MouseEvent, mode: Drag['mode']) => void) => (
     <div
-      className="absolute z-30 outline outline-2 outline-[#376FA3]"
+      className="absolute z-30 outline outline-2 outline-brand"
       style={{ left: r[0] * pxPerPt, top: r[1] * pxPerPt, width: r[2] * pxPerPt, height: r[3] * pxPerPt, cursor: 'move' }}
       onMouseDown={(e) => onDown(e, 'move')}
       onContextMenu={(e) => e.preventDefault()}
@@ -1247,7 +1247,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
     <div
       ref={scroller}
       onScroll={reportPage}
-      className="relative flex-1 overflow-auto bg-[#E9EEF5] outline-none"
+      className="relative flex-1 overflow-auto bg-desk outline-none"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           e.preventDefault();
@@ -1268,7 +1268,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
                 pageEls.current[i] = el;
               }}
               data-page={i}
-              className="relative shrink-0 bg-white shadow-[0_1px_3px_rgba(8,59,105,0.18),0_4px_14px_rgba(8,59,105,0.08)]"
+              className="paper paper-page relative shrink-0 bg-surface shadow-[0_1px_3px_rgba(8,59,105,0.18),0_4px_14px_rgba(8,59,105,0.08)]"
               style={{ ...sizePx, cursor: tool === 'text' ? 'crosshair' : 'default' }}
               onMouseDown={(e) => onPageDown(e, i)}
               onContextMenu={(e) => menuAt(e, i, {})}
@@ -1290,7 +1290,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
                   <div
                     key={`g${g.id}`}
                     title={g.kind === 'image' ? t.pdfPicture : t.pdfShape}
-                    className={`absolute z-10 ${tool === 'edit' ? 'hover:outline hover:outline-1 hover:outline-dashed hover:outline-[#376FA3]' : ''}`}
+                    className={`absolute z-10 ${tool === 'edit' ? 'hover:outline hover:outline-1 hover:outline-dashed hover:outline-brand' : ''}`}
                     style={{ left: g.x * pxPerPt, top: g.y * pxPerPt, width: g.width * pxPerPt, height: g.height * pxPerPt, cursor: tool === 'edit' ? 'move' : undefined }}
                     onMouseDown={(e) => onObjectDown(e, p, rectOf(g), 'move')}
                     onContextMenu={(e) => menuAt(e, i, { object: p })}
@@ -1304,7 +1304,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
                   <div
                     key={`s${s.id}`}
                     title={t.pdfSignature}
-                    className="absolute z-[25] hover:outline hover:outline-1 hover:outline-dashed hover:outline-[#376FA3]"
+                    className="absolute z-[25] hover:outline hover:outline-1 hover:outline-dashed hover:outline-brand"
                     style={{ left: s.x * pxPerPt, top: s.y * pxPerPt, width: s.width * pxPerPt, height: s.height * pxPerPt, cursor: 'move' }}
                     onMouseDown={(e) => onObjectDown(e, p, rectOf(s), 'move')}
                     onContextMenu={(e) => menuAt(e, i, { object: p })}
@@ -1320,7 +1320,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
                     data-text-key={it.key}
                     className={`absolute z-20 ${
                       isEditing
-                        ? 'outline outline-1 outline-[#376FA3]'
+                        ? 'outline outline-1 outline-brand'
                         : tool === 'edit' && it.editable
                           ? 'hover:bg-[#6C9FCB]/10 hover:outline hover:outline-1 hover:outline-[#6C9FCB]'
                           : ''
@@ -1362,7 +1362,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
               )}
               {caret?.page === i && sel[0] === sel[1] && (
                 <div
-                  className="lithora-caret pointer-events-none absolute z-30 w-[2px] bg-[#083B69]"
+                  className="lithora-caret pointer-events-none absolute z-30 w-[2px] bg-action"
                   style={{ left: caret.x * pxPerPt - 1, top: caret.y * pxPerPt, height: Math.max(caret.height * pxPerPt, 10) }}
                 />
               )}
@@ -1430,7 +1430,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
                     />
                   )}
                   <div
-                    className="pointer-events-none absolute z-30 outline outline-1 outline-dashed outline-[#376FA3]"
+                    className="pointer-events-none absolute z-30 outline outline-1 outline-dashed outline-brand"
                     style={{ left: dragRect(drag)[0] * pxPerPt, top: dragRect(drag)[1] * pxPerPt, width: drag.rect[2] * pxPerPt, height: drag.rect[3] * pxPerPt }}
                   />
                 </>

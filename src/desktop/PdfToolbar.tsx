@@ -51,7 +51,7 @@ function Tool({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium disabled:opacity-35 ${
-        active ? 'bg-[#376FA3]/15 text-[#083B69]' : 'text-slate-700 hover:bg-slate-100'
+        active ? 'bg-brand/15 text-ink' : 'text-slate-700 hover:bg-slate-100'
       }`}
     >
       {children}
@@ -80,25 +80,25 @@ export function PdfToolbar({ t, info, sel, tool, fonts, onTool, onUndo, onRedo, 
     const v = Number(size.replace(',', '.'));
     if (text && v > 0 && Math.abs(v - text.size) > 0.05) onStyle({ size: Math.min(400, Math.max(1, v)) });
   };
-  const field = 'h-8 rounded-md border border-slate-300 bg-white px-2 text-[13px] focus:border-[#376FA3] focus:outline-none disabled:opacity-40';
+  const field = 'h-8 rounded-md border border-slate-300 bg-surface px-2 text-[13px] focus:border-brand focus:outline-none disabled:opacity-40';
 
   return (
-    <div className="lithora-slim-scroll flex h-12 shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 select-none">
+    <div className="lithora-slim-scroll flex h-12 shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-200 bg-surface px-3 select-none">
       <Tool title={t.undo} disabled={!info.canUndo} onClick={onUndo}>
-        <Undo2 className="h-4 w-4 text-[#376FA3]" />
+        <Undo2 className="h-4 w-4 text-brand" />
       </Tool>
       <Tool title={t.redo} disabled={!info.canRedo} onClick={onRedo}>
-        <Redo2 className="h-4 w-4 text-[#376FA3]" />
+        <Redo2 className="h-4 w-4 text-brand" />
       </Tool>
       <Divider />
       <Tool title={t.pdfEditHint} label={t.pdfEdit} active={tool === 'edit'} onClick={() => onTool('edit')}>
-        <MousePointer2 className="h-4 w-4 text-[#376FA3]" />
+        <MousePointer2 className="h-4 w-4 text-brand" />
       </Tool>
       <Tool title={t.pdfAddTextHint} label={t.pdfAddText} active={tool === 'text'} onClick={() => onTool(tool === 'text' ? 'edit' : 'text')}>
-        <Type className="h-4 w-4 text-[#376FA3]" />
+        <Type className="h-4 w-4 text-brand" />
       </Tool>
       <Tool title={t.pdfSignHint} label={t.pdfSign} onClick={onSign}>
-        <Signature className="h-4 w-4 text-[#376FA3]" />
+        <Signature className="h-4 w-4 text-brand" />
       </Tool>
       <Divider />
       <select
@@ -170,20 +170,20 @@ export function PdfToolbar({ t, info, sel, tool, fonts, onTool, onUndo, onRedo, 
       </label>
       <Divider />
       <Tool title={t.pdfDelete} disabled={!sel} onClick={onDelete}>
-        <Trash2 className="h-4 w-4 text-[#376FA3]" />
+        <Trash2 className="h-4 w-4 text-brand" />
       </Tool>
       <div className="ml-auto flex shrink-0 items-center gap-1 pl-2">
         <Tool title={t.pdfFontsTitle} label={t.pdfFonts} onClick={onFonts}>
-          {info.missingFonts > 0 ? <TriangleAlert className="h-4 w-4 text-amber-600" /> : <CaseSensitive className="h-4 w-4 text-[#376FA3]" />}
+          {info.missingFonts > 0 ? <TriangleAlert className="h-4 w-4 text-amber-600" /> : <CaseSensitive className="h-4 w-4 text-brand" />}
           {info.missingFonts > 0 && (
             <span className="rounded bg-amber-100 px-1 text-[11px] font-semibold text-amber-800">{t.pdfMissingCount.replace('{n}', String(info.missingFonts))}</span>
           )}
         </Tool>
         <Tool title={t.print} label={t.print} onClick={onPrint}>
-          <Printer className="h-4 w-4 text-[#376FA3]" />
+          <Printer className="h-4 w-4 text-brand" />
         </Tool>
         <Tool title={t.saveAs} label={t.saveAs} onClick={onSaveAs}>
-          <Save className="h-4 w-4 text-[#376FA3]" />
+          <Save className="h-4 w-4 text-brand" />
         </Tool>
       </div>
     </div>

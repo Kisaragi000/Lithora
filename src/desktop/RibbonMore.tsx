@@ -81,7 +81,7 @@ interface Props {
 
 /** A small heading inside a drop-down panel. */
 function Heading({ children }: { children: React.ReactNode }) {
-  return <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#376FA3]">{children}</div>;
+  return <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-brand">{children}</div>;
 }
 
 function Sep() {
@@ -162,7 +162,7 @@ export function FormatPainterButton({ t, doc, onCommand }: Props) {
         } else onCommand('edit.formatPainter');
       }}
       className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors disabled:pointer-events-none disabled:opacity-35 ${
-        doc?.painter ? 'bg-[#376FA3]/15 text-[#083B69] ring-1 ring-[#376FA3]/40' : 'text-slate-700 hover:bg-[#6C9FCB]/15 hover:text-[#083B69]'
+        doc?.painter ? 'bg-brand/15 text-ink ring-1 ring-brand/40' : 'text-slate-700 hover:bg-[#6C9FCB]/15 hover:text-ink'
       }`}
     >
       <Paintbrush className="h-4 w-4" />
@@ -396,7 +396,7 @@ export function InsertMore({ t, doc, onCommand, onMore }: Props) {
                     onCommand('insert.shape', { kind, ...(kind === 'line' || kind === 'arrow' ? { width: 144, height: 0 } : { width: 108, height: 72 }) });
                     close();
                   }}
-                  className="flex h-9 items-center justify-center rounded border border-slate-200 text-[#083B69] hover:border-[#6C9FCB] hover:bg-[#6C9FCB]/15"
+                  className="flex h-9 items-center justify-center rounded border border-slate-200 text-ink hover:border-[#6C9FCB] hover:bg-[#6C9FCB]/15"
                 >
                   {icon}
                 </button>
@@ -715,7 +715,7 @@ export function DesignTab({ t, doc, onCommand, onMore }: Props) {
                       onCommand('design.watermark', { text, diagonal, color: 'C0C0C0' });
                       close();
                     }}
-                    className="mb-1 flex h-12 flex-1 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white hover:border-[#6C9FCB] hover:bg-[#6C9FCB]/10"
+                    className="mb-1 flex h-12 flex-1 items-center justify-center overflow-hidden rounded border border-slate-200 bg-surface hover:border-[#6C9FCB] hover:bg-[#6C9FCB]/10"
                   >
                     <span className={`whitespace-nowrap text-[11px] font-semibold tracking-wide text-slate-400 ${diagonal ? '-rotate-[35deg]' : ''}`}>{text}</span>
                   </button>

@@ -40,6 +40,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             engine::engine_open,
             window_layout::open_doc_window,
+            title_bar::window_theme,
             engine::engine_new,
             engine::engine_close,
             engine::engine_state,

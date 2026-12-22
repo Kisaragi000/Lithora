@@ -83,12 +83,12 @@ export function FindBar({
     setStatus(t.replacedCount.replace('{n}', String(r?.replaced ?? 0)));
   };
 
-  const box = 'h-7 w-56 rounded-md border border-slate-300 bg-white px-2 text-[13px] focus:border-[#376FA3] focus:outline-none';
+  const box = 'h-7 w-56 rounded-md border border-slate-300 bg-surface px-2 text-[13px] focus:border-brand focus:outline-none';
   const small = 'inline-flex h-7 items-center rounded-md px-2 text-[12px] text-slate-700 hover:bg-[#6C9FCB]/15 disabled:opacity-40';
 
   return (
     <div
-      className="flex shrink-0 flex-col gap-1.5 border-b border-slate-200 bg-[#F7F8FB] px-4 py-1.5 text-[13px]"
+      className="flex shrink-0 flex-col gap-1.5 border-b border-slate-200 bg-bar px-4 py-1.5 text-[13px]"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -120,11 +120,11 @@ export function FindBar({
           {t.findNext}
         </button>
         <label className="ml-2 flex items-center gap-1 text-[12px] text-slate-600">
-          <input type="checkbox" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} className="accent-[#376FA3]" />
+          <input type="checkbox" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} className="accent-brand" />
           {t.matchCase}
         </label>
         <label className="ml-2 flex items-center gap-1 text-[12px] text-slate-600">
-          <input type="checkbox" checked={wholeWord} onChange={(e) => setWholeWord(e.target.checked)} className="accent-[#376FA3]" />
+          <input type="checkbox" checked={wholeWord} onChange={(e) => setWholeWord(e.target.checked)} className="accent-brand" />
           {t.wholeWord}
         </label>
         <span className="ml-3 text-[12px] text-slate-500">{status}</span>
