@@ -3,7 +3,7 @@
 //! holds (formatted text or a picture), new documents from templates and comparing documents.
 
 use super::{
-    CommandReply, DocState, EngineState, add, doc_state, lock, page_reply, run, system_region,
+    CommandReply, DocState, EngineState, add, doc_state, lock, multi, page_reply, run, system_region,
     with_doc,
 };
 use serde::Serialize;
@@ -152,9 +152,9 @@ pub fn engine_paste(
                 run(s, "insert.picture", json!({ "data": data }))?
             }
             _ if params.is_empty() => return Err("the clipboard is empty".into()),
-            ("text", _) => run(s, "edit.pasteText", Value::Object(params))?,
-            ("merge", _) => run(s, "edit.pasteMerge", Value::Object(params))?,
-            _ => run(s, "edit.paste", Value::Object(params))?,
+            ("text", _) => multi::run(s, "edit.pasteText", Value::Object(params))?,
+            ("merge", _) => multi::run(s, "edit.pasteMerge", Value::Object(params))?,
+            _ => multi::run(s, "edit.paste", Value::Object(params))?,
         };
         Ok(CommandReply {
             state: doc_state(doc, s),

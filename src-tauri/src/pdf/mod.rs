@@ -799,25 +799,45 @@ pub fn pdf_delete_text(state: State<PdfState>, doc: u32, page: usize, key: Strin
     })
 }
 
+/// Where a picture or shape goes: its edit for the view rectangle (x, y, w, h), or its removal.
+fn graphic_edit(d: &PdfDoc, page: usize, id: usize, rect: Option<[f64; 4]>) -> Result<GraphicEdit, String> {
+    let old = d.models.get(&page).and_then(|m| m.graphics.get(id)).ok_or("no such picture")?.bbox;
+    Ok(match rect {
+        None => GraphicEdit { m: read::IDENTITY, deleted: true },
+        Some(r) => {
+            let [nx0, ny0, nx1, ny1] = page_box(d, page, r);
+            let sx = (nx1 - nx0) / (old[2] - old[0]).max(1e-6);
+            let sy = (ny1 - ny0) / (old[3] - old[1]).max(1e-6);
+            GraphicEdit { m: [sx, 0.0, 0.0, sy, nx0 - old[0] * sx, ny0 - old[1] * sy], deleted: false }
+        }
+    })
+}
+
+/// A view rectangle (x, y, w, h) as a page-space box (x0, y0, x1, y1).
+fn page_box(d: &PdfDoc, page: usize, [x, y, w, h]: [f64; 4]) -> [f64; 4] {
+    let (ax, ay) = d.to_page(page, x, y);
+    let (bx, by) = d.to_page(page, x + w, y + h);
+    [ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)]
+}
+
+/// Move a placed picture to a page-space box, or remove it.
+fn put_stamp(e: &mut Edits, id: u32, rect: Option<[f64; 4]>) {
+    match rect {
+        Some(r) => {
+            if let Some(s) = e.stamps.iter_mut().find(|s| s.id == id) {
+                s.rect = r;
+            }
+        }
+        None => e.stamps.retain(|s| s.id != id),
+    }
+}
+
 /// Put a picture or shape in the view rectangle (x, y, w, h), or remove it (`rect` none).
 #[tauri::command(async)]
 pub fn pdf_place_graphic(state: State<PdfState>, doc: u32, page: usize, id: usize, rect: Option<[f64; 4]>) -> Result<EditReply, String> {
     with(&state, doc, |d| {
         d.model(page)?;
-        let old = d.models[&page].graphics.get(id).ok_or("no such picture")?.bbox;
-        let edit = match rect {
-            None => GraphicEdit { m: read::IDENTITY, deleted: true },
-            Some([x, y, w, h]) => {
-                let (ax, ay) = d.to_page(page, x, y);
-                let (bx, by) = d.to_page(page, x + w, y + h);
-                let (nx0, ny0, nx1, ny1) = (ax.min(bx), ay.min(by), ax.max(bx), ay.max(by));
-                let ow = (old[2] - old[0]).max(1e-6);
-                let oh = (old[3] - old[1]).max(1e-6);
-                let sx = (nx1 - nx0) / ow;
-                let sy = (ny1 - ny0) / oh;
-                GraphicEdit { m: [sx, 0.0, 0.0, sy, nx0 - old[0] * sx, ny0 - old[1] * sy], deleted: false }
-            }
-        };
+        let edit = graphic_edit(d, page, id, rect)?;
         d.change(|e| {
             e.graphics.insert((page, id), edit);
         });
@@ -832,10 +852,8 @@ pub fn pdf_add_stamp(state: State<PdfState>, doc: u32, page: usize, png: String,
     let data = base64::engine::general_purpose::STANDARD.decode(png.trim()).map_err(|_| "bad picture data")?;
     with(&state, doc, |d| {
         d.model(page)?;
-        let (ax, ay) = d.to_page(page, rect[0], rect[1]);
-        let (bx, by) = d.to_page(page, rect[0] + rect[2], rect[1] + rect[3]);
         let id = d.edits.next_id;
-        let stamp = Stamp { id, page, rect: [ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)], png: Arc::new(data) };
+        let stamp = Stamp { id, page, rect: page_box(d, page, rect), png: Arc::new(data) };
         d.change(|e| {
             e.next_id += 1;
             e.stamps.push(stamp);
@@ -848,19 +866,76 @@ pub fn pdf_add_stamp(state: State<PdfState>, doc: u32, page: usize, png: String,
 #[tauri::command(async)]
 pub fn pdf_place_stamp(state: State<PdfState>, doc: u32, page: usize, id: u32, rect: Option<[f64; 4]>) -> Result<EditReply, String> {
     with(&state, doc, |d| {
-        let r = rect.map(|r| {
-            let (ax, ay) = d.to_page(page, r[0], r[1]);
-            let (bx, by) = d.to_page(page, r[0] + r[2], r[1] + r[3]);
-            [ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)]
-        });
-        d.change(|e| match r {
-            Some(r) => {
-                if let Some(s) = e.stamps.iter_mut().find(|s| s.id == id) {
-                    s.rect = r;
+        let r = rect.map(|r| page_box(d, page, r));
+        d.change(|e| put_stamp(e, id, r));
+        reply(doc, d, page)
+    })
+}
+
+/// One of several things selected on a page, and what happens to it.
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Arranged {
+    /// A line of text moved by (dx, dy) view points, or removed (`by` none).
+    Text { key: String, by: Option<[f64; 2]> },
+    /// A picture or shape put in a view rectangle, or removed (`rect` none).
+    Graphic { id: usize, rect: Option<[f64; 4]> },
+    /// A signature, the same.
+    Stamp { id: u32, rect: Option<[f64; 4]> },
+}
+
+/// Move or remove several things on a page as one Undo step.
+fn arrange(d: &mut PdfDoc, page: usize, list: &[Arranged]) -> Result<(), String> {
+    d.model(page)?;
+    let mut graphics = Vec::new();
+    let mut stamps = Vec::new();
+    let mut texts = Vec::new();
+    for a in list {
+        match a {
+            Arranged::Graphic { id, rect } => graphics.push((*id, graphic_edit(d, page, *id, *rect)?)),
+            Arranged::Stamp { id, rect } => stamps.push((*id, rect.map(|r| page_box(d, page, r)))),
+            Arranged::Text { key, by } => {
+                let key = parse_key(key)?;
+                let known = match key {
+                    TextKey::Line(l) => d.models.get(&page).is_some_and(|m| m.lines.get(l).is_some()),
+                    TextKey::New(_) => d.edits.texts.contains_key(&(page, key)),
+                };
+                if !known {
+                    return Err("no such line".into());
                 }
+                texts.push((key, by.map(|[dx, dy]| d.to_page_delta(page, dx, dy))));
             }
-            None => e.stamps.retain(|s| s.id != id),
-        });
+        }
+    }
+    d.change(|e| {
+        for (id, edit) in graphics {
+            e.graphics.insert((page, id), edit);
+        }
+        for (id, r) in stamps {
+            put_stamp(e, id, r);
+        }
+    });
+    for (key, by) in texts {
+        match (key, by) {
+            (_, Some((dx, dy))) => {
+                let te = edit_of(d, page, key)?;
+                te.dx += dx;
+                te.dy += dy;
+            }
+            (TextKey::New(_), None) => {
+                d.edits.texts.remove(&(page, key));
+            }
+            (TextKey::Line(_), None) => edit_of(d, page, key)?.set_text(""),
+        }
+    }
+    d.stale = true;
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn pdf_arrange(state: State<PdfState>, doc: u32, page: usize, items: Vec<Arranged>) -> Result<EditReply, String> {
+    with(&state, doc, |d| {
+        arrange(d, page, &items)?;
         reply(doc, d, page)
     })
 }

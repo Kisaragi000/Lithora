@@ -71,7 +71,12 @@ installs and restarts the app. See what changed in each version in [CHANGELOG.md
   Table and Header & Footer tabs that appear when you need them.
 - Several documents open at once, in tabs; drag a tab out to give it its own window.
 - Font, Paragraph and Page setup dialogs, styles, columns, page borders and watermarks.
-- Tables that edit like a spreadsheet: click anywhere in a cell, drag borders to resize.
+- Tables that edit like a spreadsheet: click anywhere in a cell, drag borders to resize (they
+  stick to equal widths and to other tables), and click + at the edge to add a row or column.
+- Select several things at once: draw a box around pictures and shapes or Ctrl+click them, then
+  move, line up, group or copy them together. Ctrl+drag selects separate pieces of text.
+- Snapping guides: pictures, shapes, text boxes and tables line up with the margins and with
+  each other as you drag them.
 - Pictures, shapes, text boxes, equations, symbols, links and bookmarks.
 - Table of contents, footnotes and endnotes, captions and cross-references.
 - Find and replace, change case (Shift+F3), comments, tracked changes and document compare.

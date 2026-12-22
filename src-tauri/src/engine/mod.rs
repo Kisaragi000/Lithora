@@ -19,6 +19,8 @@ use wordcraft_engine::render::{RenderOptions, render_page};
 use wordcraft_engine::{Region, Session};
 
 mod extra;
+pub mod guides;
+pub mod multi;
 pub use extra::*;
 
 /// The open documents, by id.
@@ -35,6 +37,8 @@ pub struct Documents {
     pub(crate) user_dict: Option<PathBuf>,
     /// What the window last got for each page of each document, by (document, page).
     painted: HashMap<(u32, usize), Painted>,
+    /// The pieces of text selected when a Ctrl+drag began, by document.
+    held: HashMap<u32, Vec<(Pos, Pos)>>,
 }
 
 /// One page as the window last drew it: a fingerprint of what was on it, and of each row
@@ -97,8 +101,19 @@ pub struct DocState {
     pub valign: &'static str,
     /// Track Changes is on.
     pub track_changes: bool,
-    /// The selected picture or shape's frame, when one is selected.
+    /// The selected picture, shape or text box's frame, when one is selected.
     pub object: Option<Mark>,
+    /// What the selected object is: "picture", "shape" or "textBox".
+    pub object_kind: Option<&'static str>,
+    /// The frames of all the selected objects when there are several, the first picked first.
+    pub objects: Vec<Mark>,
+    /// The selected object is a group, which can be taken apart.
+    pub object_group: bool,
+    /// The selected object floats (it isn't in line with the text), so it can be nudged; of
+    /// several, all of them do.
+    pub object_floating: bool,
+    /// The frame of the text box the cursor is typing in, so its border can be dragged.
+    pub text_box: Option<Mark>,
     /// The line spacing of the cursor's paragraph, as a multiple (1, 1.15, 1.5, 2…), when it is one.
     pub line_spacing: Option<f32>,
     /// Format Painter is holding formatting to paint onto the next selection.
@@ -198,7 +213,13 @@ pub(crate) fn doc_state(id: u32, s: &mut Session) -> DocState {
             .collect();
         (None, rects)
     };
-    let object = selected_object(s, &layout);
+    let (object, object_kind, object_floating) = match selected_object(s, &layout) {
+        Some((m, kind, floating)) => (Some(m), Some(kind), floating),
+        None => (None, None, false),
+    };
+    let (objects, all_float) = multi::frames(s);
+    let object_floating = if objects.is_empty() { object_floating } else { all_float };
+    let text_box = editing_text_box(s, &layout);
     let format = s.run("format.state", &json!({})).unwrap_or(Value::Null);
     let align = s
         .doc
@@ -222,6 +243,11 @@ pub(crate) fn doc_state(id: u32, s: &mut Session) -> DocState {
         valign: vertical_align(s),
         track_changes: s.doc.settings.track_changes,
         object,
+        object_kind,
+        object_group: multi::is_group(s),
+        objects,
+        object_floating,
+        text_box,
         line_spacing: s
             .doc
             .para_at(&s.sel.focus)
@@ -275,17 +301,47 @@ fn story_kind(s: &Session) -> &'static str {
     }
 }
 
-/// The frame of the picture or shape the selection is exactly, if it is one.
-fn selected_object(s: &Session, layout: &wordcraft_engine::layout::DocLayout) -> Option<Mark> {
+/// The frame of the picture, shape or text box the selection is exactly, if it is one, with
+/// what kind of object it is and whether it floats.
+fn selected_object(
+    s: &Session,
+    layout: &wordcraft_engine::layout::DocLayout,
+) -> Option<(Mark, &'static str, bool)> {
     let (a, b) = s.sel.ordered();
     let len = wordcraft_engine::doc::para::OBJ.len_utf8();
     if a.story != b.story || a.path != b.path || b.off != a.off + len {
         return None;
     }
     let hit = layout.find_object(s.page_hint, |o| o.pos() == a)?;
-    if hit.text_box.is_some() {
+    let kind = if hit.text_box.is_some() {
+        "textBox"
+    } else if matches!(
+        s.doc.para_at(&a).and_then(|p| p.object_at(a.off)),
+        Some(wordcraft_engine::doc::para::InlineObject::Image { .. })
+    ) {
+        "picture"
+    } else {
+        "shape"
+    };
+    let mark = Mark {
+        page: hit.page,
+        x: hit.rect.x,
+        y: hit.rect.y,
+        width: hit.rect.w,
+        height: hit.rect.h,
+    };
+    Some((mark, kind, hit.floating()))
+}
+
+/// The frame of the text box the cursor is in, if it is in one.
+fn editing_text_box(s: &Session, layout: &wordcraft_engine::layout::DocLayout) -> Option<Mark> {
+    let StoryRef::Part(id) = s.sel.focus.story else {
+        return None;
+    };
+    if s.doc.parts.get(&id).map(|p| p.kind) != Some(PartKind::TextBox) {
         return None;
     }
+    let hit = layout.find_object(s.page_hint, |o| o.text_box == Some(id))?;
     Some(Mark {
         page: hit.page,
         x: hit.rect.x,
@@ -633,7 +689,7 @@ pub fn engine_key(
     with_doc(&state, doc, |s| {
         let reg = s.registry.clone();
         if let Some(spec) = s.keymap.resolve(&reg, &key) {
-            run(s, spec.id, json!({}))?;
+            multi::run(s, spec.id, json!({}))?;
             return Ok(Some(doc_state(doc, s)));
         }
         // Shift extends caret movement when nothing is bound to the shifted key.
@@ -650,7 +706,7 @@ pub fn engine_key(
                 None
             };
             if let Some(params) = params {
-                run(s, spec.id, params)?;
+                multi::run(s, spec.id, params)?;
                 return Ok(Some(doc_state(doc, s)));
             }
         }
@@ -691,19 +747,25 @@ pub(crate) fn click_at(
         }
         return Ok(());
     }
-    // A click on a picture or shape selects it.
+    // A click on a picture or shape selects it, and so does one on a text box's border (inside
+    // it, the click goes into its text).
     let story = s.sel.focus.story;
     let layout = s.layout();
-    if let Some(hit) = layout
-        .object_at_in(page, x, y, 3.0, story)
-        .filter(|h| h.text_box.is_none())
-    {
+    let hit = layout.object_at_in(page, x, y, 3.0, story).or_else(|| {
+        // From a text box or a note, the main text's objects (the text box itself among them).
+        (!matches!(story_kind(s), "body" | "header" | "footer"))
+            .then(|| layout.object_at(page, x, y, 3.0))
+            .flatten()
+    });
+    if let Some(hit) = hit {
         let a = hit.pos();
         let b = Pos {
             off: a.off + wordcraft_engine::doc::para::OBJ.len_utf8(),
             ..a.clone()
         };
         s.page_hint = page;
+        // (The first of several is selected already, which select.range takes for no change.)
+        s.also_selected.clear();
         run(s, "select.range", json!({ "anchor": a, "focus": b }))?;
         return Ok(());
     }
@@ -824,6 +886,11 @@ pub struct TableSpot {
     pub y0: f32,
     pub x1: f32,
     pub y1: f32,
+    /// An insert button's centre ("insertRow", "insertColumn").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cx: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cy: Option<f32>,
 }
 
 /// How near a border (points) the pointer has to be to grab it.
@@ -843,24 +910,43 @@ pub(crate) fn table_spot(s: &mut Session, page: usize, x: f32, y: f32) -> Option
         return Some(match t.edge {
             table_resize::Edge::Column(line) => {
                 let gx = t.cols.get(line).copied().unwrap_or(x);
-                TableSpot { kind: "column", x0: gx, y0: top, x1: gx, y1: bottom }
+                TableSpot { kind: "column", x0: gx, y0: top, x1: gx, y1: bottom, cx: None, cy: None }
             }
             table_resize::Edge::Row(row) => {
                 let gy = t.rows.iter().find(|r| r.row == row).map_or(y, |r| r.bottom);
-                TableSpot { kind: "row", x0: left, y0: gy, x1: right, y1: gy }
+                TableSpot { kind: "row", x0: left, y0: gy, x1: right, y1: gy, cx: None, cy: None }
             }
-            table_resize::Edge::Corner => TableSpot { kind: "corner", x0: right, y0: bottom, x1: right, y1: bottom },
+            table_resize::Edge::Corner => TableSpot { kind: "corner", x0: right, y0: bottom, x1: right, y1: bottom, cx: None, cy: None },
         });
     }
     let t = table_mouse::target_at(&layout, &s.doc, story, page, x, y, BORDER_REACH)?;
     let kind = match t.spot {
         table_mouse::Spot::Column(_) => "selectColumn",
         table_mouse::Spot::Row(_) => "selectRow",
-        table_mouse::Spot::Handle => "selectTable",
+        // The move handle: a drag moves the table, a click selects it.
+        table_mouse::Spot::Handle => {
+            let g = &t.geom;
+            let kind = if table_mouse::movable(g) { "moveTable" } else { "selectTable" };
+            return Some(TableSpot { kind, x0: g.left(), y0: g.top(), x1: g.right(), y1: g.bottom(), cx: None, cy: None });
+        }
+        // Word's "+" beside a row border or above a column border: a click adds one there.
+        table_mouse::Spot::InsertRow(_) | table_mouse::Spot::InsertColumn(_) => {
+            let m = table_mouse::insert_mark(&t)?;
+            let kind = if matches!(t.spot, table_mouse::Spot::InsertRow(_)) { "insertRow" } else { "insertColumn" };
+            return Some(TableSpot {
+                kind,
+                x0: m.from.0,
+                y0: m.from.1,
+                x1: m.to.0,
+                y1: m.to.1,
+                cx: Some(m.center.0),
+                cy: Some(m.center.1),
+            });
+        }
         // A click along a cell's left edge puts the cursor there, like anywhere else in it.
         _ => return None,
     };
-    Some(TableSpot { kind, x0: x, y0: y, x1: x, y1: y })
+    Some(TableSpot { kind, x0: x, y0: y, x1: x, y1: y, cx: None, cy: None })
 }
 
 /// What a table has under a point on a page (see [`TableSpot`]); null away from tables.
@@ -936,7 +1022,7 @@ pub fn engine_command(
         let params = params.unwrap_or_else(|| json!({}));
         add_missing_builtin_style(s, &command, &params);
         equation_on_its_own_line(s, &command, &params)?;
-        let result = run(s, &command, params)?;
+        let result = multi::run(s, &command, params)?;
         if pasting {
             fit_pasted_tables(s, &before);
         }
