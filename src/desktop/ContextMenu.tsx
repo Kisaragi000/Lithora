@@ -21,7 +21,11 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
       if (!menu.current?.contains(e.target as Node)) onClose();
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      // Only the menu closes: what is selected on the page stays selected.
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
     };
     window.addEventListener('mousedown', away, true);
     window.addEventListener('keydown', esc, true);

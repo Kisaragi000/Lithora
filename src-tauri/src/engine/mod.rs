@@ -20,6 +20,7 @@ use wordcraft_engine::{Region, Session};
 
 mod extra;
 pub mod guides;
+pub mod multi;
 pub use extra::*;
 
 /// The open documents, by id.
@@ -36,6 +37,8 @@ pub struct Documents {
     pub(crate) user_dict: Option<PathBuf>,
     /// What the window last got for each page of each document, by (document, page).
     painted: HashMap<(u32, usize), Painted>,
+    /// The pieces of text selected when a Ctrl+drag began, by document.
+    held: HashMap<u32, Vec<(Pos, Pos)>>,
 }
 
 /// One page as the window last drew it: a fingerprint of what was on it, and of each row
@@ -102,7 +105,12 @@ pub struct DocState {
     pub object: Option<Mark>,
     /// What the selected object is: "picture", "shape" or "textBox".
     pub object_kind: Option<&'static str>,
-    /// The selected object floats (it isn't in line with the text), so it can be nudged.
+    /// The frames of all the selected objects when there are several, the first picked first.
+    pub objects: Vec<Mark>,
+    /// The selected object is a group, which can be taken apart.
+    pub object_group: bool,
+    /// The selected object floats (it isn't in line with the text), so it can be nudged; of
+    /// several, all of them do.
     pub object_floating: bool,
     /// The frame of the text box the cursor is typing in, so its border can be dragged.
     pub text_box: Option<Mark>,
@@ -209,6 +217,8 @@ pub(crate) fn doc_state(id: u32, s: &mut Session) -> DocState {
         Some((m, kind, floating)) => (Some(m), Some(kind), floating),
         None => (None, None, false),
     };
+    let (objects, all_float) = multi::frames(s);
+    let object_floating = if objects.is_empty() { object_floating } else { all_float };
     let text_box = editing_text_box(s, &layout);
     let format = s.run("format.state", &json!({})).unwrap_or(Value::Null);
     let align = s
@@ -234,6 +244,8 @@ pub(crate) fn doc_state(id: u32, s: &mut Session) -> DocState {
         track_changes: s.doc.settings.track_changes,
         object,
         object_kind,
+        object_group: multi::is_group(s),
+        objects,
         object_floating,
         text_box,
         line_spacing: s
@@ -677,7 +689,7 @@ pub fn engine_key(
     with_doc(&state, doc, |s| {
         let reg = s.registry.clone();
         if let Some(spec) = s.keymap.resolve(&reg, &key) {
-            run(s, spec.id, json!({}))?;
+            multi::run(s, spec.id, json!({}))?;
             return Ok(Some(doc_state(doc, s)));
         }
         // Shift extends caret movement when nothing is bound to the shifted key.
@@ -694,7 +706,7 @@ pub fn engine_key(
                 None
             };
             if let Some(params) = params {
-                run(s, spec.id, params)?;
+                multi::run(s, spec.id, params)?;
                 return Ok(Some(doc_state(doc, s)));
             }
         }
@@ -752,6 +764,8 @@ pub(crate) fn click_at(
             ..a.clone()
         };
         s.page_hint = page;
+        // (The first of several is selected already, which select.range takes for no change.)
+        s.also_selected.clear();
         run(s, "select.range", json!({ "anchor": a, "focus": b }))?;
         return Ok(());
     }
@@ -1008,7 +1022,7 @@ pub fn engine_command(
         let params = params.unwrap_or_else(|| json!({}));
         add_missing_builtin_style(s, &command, &params);
         equation_on_its_own_line(s, &command, &params)?;
-        let result = run(s, &command, params)?;
+        let result = multi::run(s, &command, params)?;
         if pasting {
             fit_pasted_tables(s, &before);
         }

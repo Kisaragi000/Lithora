@@ -51,8 +51,12 @@ export interface DocState {
   trackChanges: boolean;
   /** The selected picture, shape or text box's frame. */
   object: Mark | null;
+  /** The frames of all the selected objects when there are several, the first picked first. */
+  objects: Mark[];
+  /** The selected object is a group, which can be taken apart. */
+  objectGroup: boolean;
   objectKind: 'picture' | 'shape' | 'textBox' | null;
-  /** The selected object floats, so the arrow keys can nudge it. */
+  /** The selected object floats (of several, all do), so the arrow keys can nudge it. */
   objectFloating: boolean;
   /** The frame of the text box the cursor is typing in. */
   textBox: Mark | null;
@@ -151,6 +155,13 @@ export interface ProofFix {
   replacement: string;
 }
 
+/** A place on a page, in points. */
+export interface Place {
+  page: number;
+  x: number;
+  y: number;
+}
+
 interface CommandReply {
   state: DocState;
   result: unknown;
@@ -247,6 +258,19 @@ export const engine = {
   pageGuides: (doc: number, page: number) => invoke<PageGuides | null>('engine_page_guides', { doc, page }),
   findMarks: (doc: number, text: string, matchCase: boolean, wholeWord: boolean) =>
     invoke<FindMark[]>('engine_find_marks', { doc, text, matchCase, wholeWord }),
+  /** Take the object at a point into the selection, or out of it; null when none is there. */
+  pickObject: (doc: number, page: number, x: number, y: number) => invoke<DocState | null>('engine_pick_object', { doc, page, x, y }),
+  /** Select the objects a box (x, y, width, height) touches; null when there are none. */
+  pickInBox: (doc: number, page: number, area: [number, number, number, number], add: boolean) =>
+    invoke<DocState | null>('engine_pick_in_box', { doc, page, area, add }),
+  /** Move the selected objects, in the order of `DocState.objects`, as one Undo step. */
+  moveObjects: (doc: number, places: Place[]) => invoke<DocState>('engine_move_objects', { doc, places }),
+  /** Select one more piece of text (`start`: the drag begins), or the word at `to`. */
+  addText: (doc: number, from: Place, to: Place, start: boolean, word = false) => invoke<DocState>('engine_add_text', { doc, from, to, start, word }),
+  /** The cursor to show where dragged text would go; null over the text itself. */
+  dropMark: (doc: number, at: Place) => invoke<Mark | null>('engine_drop_mark', { doc, ...at }),
+  /** Move (or copy) the selected text to a point; the result is false when it was dropped on itself. */
+  dropText: (doc: number, at: Place, copy: boolean) => invoke<CommandReply>('engine_drop_text', { doc, at, copy }),
   doubleClick: (doc: number, page: number, x: number, y: number) => invoke<DocState>('engine_double_click', { doc, page, x, y }),
   fonts: (doc: number) => invoke<string[]>('engine_fonts', { doc }),
   printers: () => invoke<Printer[]>('print_printers'),

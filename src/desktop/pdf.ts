@@ -115,6 +115,11 @@ export interface PdfImage {
 /** A rectangle: x, y, width, height. */
 export type Rect = [number, number, number, number];
 
+/** One of several selected things, and where it goes (null: off the page). */
+export type PdfArranged =
+  | { kind: 'text'; key: string; by: [number, number] | null }
+  | { kind: 'graphic' | 'stamp'; id: number; rect: Rect | null };
+
 export const pdf = {
   open: (path: string, password?: string) => invoke<PdfInfo>('pdf_open', { path, password: password ?? null }),
   close: (doc: number) => invoke<void>('pdf_close', { doc }),
@@ -141,6 +146,8 @@ export const pdf = {
   placeGraphic: (doc: number, page: number, id: number, rect: Rect | null) => invoke<PdfEditReply>('pdf_place_graphic', { doc, page, id, rect }),
   addStamp: (doc: number, page: number, png: string, rect: Rect) => invoke<[number, PdfEditReply]>('pdf_add_stamp', { doc, page, png, rect }),
   placeStamp: (doc: number, page: number, id: number, rect: Rect | null) => invoke<PdfEditReply>('pdf_place_stamp', { doc, page, id, rect }),
+  /** Move or remove several things on a page as one Undo step. */
+  arrange: (doc: number, page: number, items: PdfArranged[]) => invoke<PdfEditReply>('pdf_arrange', { doc, page, items }),
   undo: (doc: number) => invoke<{ info: PdfInfo; pages: number[] }>('pdf_undo', { doc }),
   redo: (doc: number) => invoke<{ info: PdfInfo; pages: number[] }>('pdf_redo', { doc }),
   save: (doc: number, path?: string) => invoke<PdfInfo>('pdf_save', { doc, path: path ?? null }),

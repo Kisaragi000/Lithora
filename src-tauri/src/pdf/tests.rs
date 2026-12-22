@@ -292,3 +292,27 @@ fn a_replaced_font_is_drawn_and_saved() {
     assert_eq!(texts(&mut again, 0), vec!["Body text in a missing font."]);
     assert_eq!(drawn(&mut again), after);
 }
+
+#[test]
+fn several_things_move_and_go_as_one_step() {
+    let mut d = open_bytes("t.pdf".into(), None, fixture(), None).unwrap();
+    let was = page_items(&mut d, 0).unwrap();
+    let (line, shape) = (&was.texts[1], &was.graphics[0]);
+    let moves: Vec<Arranged> = serde_json::from_value(serde_json::json!([
+        { "kind": "text", "key": line.key, "by": [30.0, 40.0] },
+        { "kind": "graphic", "id": shape.id, "rect": [shape.x + 30.0, shape.y + 40.0, shape.width, shape.height] },
+    ]))
+    .unwrap();
+    arrange(&mut d, 0, &moves).unwrap();
+    let now = page_items(&mut d, 0).unwrap();
+    let moved = now.texts.iter().find(|t| t.key == line.key).unwrap();
+    assert!((moved.x - line.x - 30.0).abs() < 0.1 && (moved.y - line.y - 40.0).abs() < 0.1);
+    assert!((now.graphics[0].x - shape.x - 30.0).abs() < 0.1 && (now.graphics[0].y - shape.y - 40.0).abs() < 0.1);
+    assert_eq!(d.undo.len(), 1);
+    let gone: Vec<Arranged> =
+        serde_json::from_value(serde_json::json!([{ "kind": "text", "key": line.key, "by": null }, { "kind": "graphic", "id": shape.id, "rect": null }])).unwrap();
+    arrange(&mut d, 0, &gone).unwrap();
+    assert!(page_items(&mut d, 0).unwrap().graphics.is_empty());
+    assert!(!texts(&mut d, 0).contains(&line.text));
+    assert_eq!(d.undo.len(), 2);
+}

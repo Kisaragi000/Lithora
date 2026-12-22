@@ -13,9 +13,11 @@ import { GripVertical } from 'lucide-react';
 import { keyCombo } from './PageView';
 import type { MenuItem } from './ContextMenu';
 import type { Strings } from './strings';
-import { GuideLines } from './PageOverlays';
+import { writeText } from '@tauri-apps/plugin-clipboard-manager';
+import { GuideLines, ObjectFrames, PickBox } from './PageOverlays';
+import { Arrange, around, arrangeItems, arranged, between, touches } from './arrange';
 import { GuideLine, Handle, SNAP_PIXELS, SnapTargets, addRect, noTargets, resizeRect, snapMove, snapResize } from './snap';
-import { letterCount, letterIndex, pdf, PdfEditReply, PdfInfo, PdfPageItems, PdfStyleChange, PdfText, Rect, utf16Index } from './pdf';
+import { letterCount, letterIndex, pdf, PdfArranged, PdfEditReply, PdfInfo, PdfPageItems, PdfStyleChange, PdfText, Rect, utf16Index } from './pdf';
 
 const CSS_DPI = 96;
 const POINTS_PER_INCH = 72;
@@ -27,7 +29,8 @@ export type PdfTool = 'edit' | 'text';
 /** What is selected, for the toolbar. */
 export type PdfSelection =
   | { kind: 'text'; page: number; item: PdfText; from: number; to: number }
-  | { kind: 'graphic' | 'stamp'; page: number; id: number };
+  | { kind: 'graphic' | 'stamp'; page: number; id: number }
+  | { kind: 'several'; page: number };
 
 export interface PdfViewHandle {
   undo(): void;
@@ -88,6 +91,24 @@ interface Editing {
 /** Where a selected object is. */
 type Picked = { kind: 'graphic' | 'stamp'; page: number; id: number };
 
+/** One of several things selected together: a line of text too. */
+type Thing = { kind: Drag['kind']; id: number | string };
+
+/** Several things on one page, selected together. */
+interface Several {
+  page: number;
+  things: Thing[];
+}
+
+/** Several things being dragged: how far, and their pictures. */
+interface SeveralDrag {
+  by: [number, number];
+  guides: GuideLine[];
+  ghosts: (string | null)[];
+}
+
+const sameThing = (a: Thing, b: Thing) => a.kind === b.kind && a.id === b.id;
+
 const union = (a: Rect, b: Rect): Rect => {
   const x0 = Math.min(a[0], b[0]);
   const y0 = Math.min(a[1], b[1]);
@@ -104,17 +125,18 @@ const dragRect = (d: Drag): Rect => d.to;
  * What a dragged line, picture, shape or signature lines up with: the page's edges and middle,
  * and the sides of everything else on it. Lines of text line up on their baselines.
  */
-function pdfTargets(page: { width: number; height: number }, list: PdfPageItems | undefined, self: { kind: Drag['kind']; id: number | string }): SnapTargets {
+function pdfTargets(page: { width: number; height: number }, list: PdfPageItems | undefined, self: Thing[]): SnapTargets {
+  const mine = (kind: Thing['kind'], id: Thing['id']) => self.some((s) => sameThing(s, { kind, id }));
   const t = noTargets();
   addRect(t, [0, 0, page.width, page.height]);
   // A shape as big as the page is its background.
   const add = (o: { x: number; y: number; width: number; height: number }) => {
     if (o.width < page.width * 0.98 || o.height < page.height * 0.98) addRect(t, rectOf(o));
   };
-  for (const g of list?.graphics ?? []) if (self.kind !== 'graphic' || self.id !== g.id) add(g);
-  for (const s of list?.stamps ?? []) if (self.kind !== 'stamp' || self.id !== s.id) add(s);
+  for (const g of list?.graphics ?? []) if (!mine('graphic', g.id)) add(g);
+  for (const s of list?.stamps ?? []) if (!mine('stamp', s.id)) add(s);
   for (const it of list?.texts ?? []) {
-    if ((self.kind === 'text' && self.id === it.key) || !it.text.trim()) continue;
+    if (mine('text', it.key) || !it.text.trim()) continue;
     for (const at of [it.x, it.x + it.width / 2, it.x + it.width]) t.x.push({ at, from: it.y, to: it.y + it.height });
     t.y.push({ at: it.baseline, from: it.x, to: it.x + it.width });
   }
@@ -160,6 +182,9 @@ function wordAt(text: string, i: number): [number, number] {
   return [a, b];
 }
 
+/** A picture or shape as big as the page is its background. */
+const coversPage = (page: { width: number; height: number }, r: Rect) => r[2] >= page.width * 0.98 && r[3] >= page.height * 0.98;
+
 /** The page's position of a pointer event, in points. */
 function pointIn(e: { clientX: number; clientY: number }, el: HTMLElement, pxPerPt: number) {
   const r = el.getBoundingClientRect();
@@ -187,6 +212,13 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
   const [picked, setPicked] = useState<Picked | null>(null);
   const pickedRef = useRef(picked);
   pickedRef.current = picked;
+  /** Several things selected together (then nothing is `picked` or being typed in). */
+  const [several, setSeveral] = useState<Several | null>(null);
+  const severalRef = useRef(several);
+  severalRef.current = several;
+  const [severalDrag, setSeveralDrag] = useState<SeveralDrag | null>(null);
+  /** A box being dragged around things to select them. */
+  const [box, setBox] = useState<{ page: number; rect: Rect } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef(drag);
   dragRef.current = drag;
@@ -414,6 +446,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
         setEditing(next);
       }
       setPicked(null);
+      setSeveral(null);
       const ta = input.current;
       if (ta) {
         // Typing in the same line goes on from what was typed (the editor may still be catching up).
@@ -432,6 +465,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
   const pick = useCallback(
     (p: Picked | null) => {
       finishEditing();
+      setSeveral(null);
       setPicked(p);
       const ta = input.current;
       if (ta && p) {
@@ -446,9 +480,10 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
   const editItem = editing ? textBox(editing.page, editing.key) : null;
   useEffect(() => {
     if (editing && editItem) latest.current.onSelection({ kind: 'text', page: editing.page, item: editItem, from: sel[0], to: sel[1] });
+    else if (several) latest.current.onSelection({ kind: 'several', page: several.page });
     else if (picked) latest.current.onSelection(picked);
     else latest.current.onSelection(null);
-  }, [editing, editItem, picked, sel]);
+  }, [editing, editItem, picked, sel, several]);
 
   // A line that disappears (undone) stops being edited; one whose text changed underneath
   // (undone, redone) shows its new text.
@@ -535,12 +570,95 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
     [apply, enqueue, id],
   );
 
+  /** Where one of the selected things is; null when it is gone. */
+  const thingRect = (page: number, th: Thing, list = itemsRef.current[page]): Rect | null => {
+    const o =
+      th.kind === 'text'
+        ? list?.texts.find((x) => x.key === th.id && x.text !== '')
+        : th.kind === 'graphic'
+          ? list?.graphics.find((x) => x.id === th.id)
+          : list?.stamps.find((x) => x.id === th.id);
+    return o ? rectOf(o) : null;
+  };
+
+  /** Select these things; one picture, shape or signature alone is selected as always. */
+  const selectThings = useCallback(
+    (page: number, things: Thing[]) => {
+      finishEditing();
+      const [one] = things;
+      if (things.length === 1 && one.kind !== 'text') {
+        setSeveral(null);
+        setPicked({ kind: one.kind, page, id: one.id as number });
+      } else {
+        setPicked(null);
+        setSeveral(things.length > 0 ? { page, things } : null);
+      }
+      if (input.current) input.current.value = '';
+      focusInput();
+    },
+    [finishEditing, focusInput],
+  );
+
+  /** What is selected on a page now, as things. */
+  const selectedThings = (page: number): Thing[] => {
+    if (severalRef.current?.page === page) return severalRef.current.things;
+    const p = pickedRef.current;
+    if (p?.page === page) return [{ kind: p.kind, id: p.id }];
+    const ed = editingRef.current;
+    if (ed?.page === page) return [{ kind: 'text', id: ed.key }];
+    return [];
+  };
+
+  /** Shift or Ctrl+click: one thing more, or one less. */
+  const toggleThing = (page: number, th: Thing) => {
+    const now = selectedThings(page);
+    selectThings(page, now.some((x) => sameThing(x, th)) ? now.filter((x) => !sameThing(x, th)) : [...now, th]);
+  };
+
+  /** Move the selected things (each by its own way), or take them off the page: one Undo step. */
+  const placeSeveral = useCallback(
+    (to: ((r: Rect, i: number) => [number, number]) | null) => {
+      const now = severalRef.current;
+      if (!now) return;
+      void enqueue(async () => {
+        const list = itemsRef.current[now.page];
+        const at = now.things.map((th) => ({ th, r: thingRect(now.page, th, list) })).filter((x): x is { th: Thing; r: Rect } => x.r !== null);
+        if (at.length === 0) return;
+        const moved = at.map(({ r }, i): Rect => {
+          const [dx, dy] = to ? to(r, i) : [0, 0];
+          return [r[0] + dx, r[1] + dy, r[2], r[3]];
+        });
+        const items = at.map(({ th, r }, i): PdfArranged =>
+          th.kind === 'text'
+            ? { kind: 'text', key: String(th.id), by: to ? [moved[i][0] - r[0], moved[i][1] - r[1]] : null }
+            : { kind: th.kind, id: Number(th.id), rect: to ? moved[i] : null },
+        );
+        const reply = await pdf.arrange(id, now.page, items);
+        undoStart.current = true;
+        apply(reply, now.page, grow(around([...at.map((x) => x.r), ...moved]), 8));
+        if (!to) setSeveral(null);
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [apply, enqueue, id],
+  );
+
+  /** Line up the selected things with each other. */
+  const arrange = (how: Arrange) => {
+    const now = severalRef.current;
+    if (!now) return;
+    const rects = now.things.map((th) => thingRect(now.page, th)).filter((r) => r !== null);
+    const to = arranged(rects, how);
+    placeSeveral((r, i) => [to[i][0] - r[0], to[i][1] - r[1]]);
+  };
+
   const deleteSelected = useCallback(() => {
+    if (severalRef.current) return placeSeveral(null);
     const p = pickedRef.current;
     if (p) return placeObject(p, null);
     const ed = editingRef.current;
     if (ed) deleteText(ed.page, ed.key);
-  }, [deleteText, placeObject]);
+  }, [deleteText, placeObject, placeSeveral]);
 
   /** The page most in view, and the middle of the part of it in view (points). */
   const pageInView = useCallback(() => {
@@ -578,6 +696,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
           finishEditing();
           const [sid, r] = await pdf.addStamp(id, at.page, png, rect);
           apply(r, at.page, null, () => grow(rect, 4));
+          setSeveral(null);
           setPicked({ kind: 'stamp', page: at.page, id: sid });
           focusInput();
         });
@@ -638,6 +757,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
       case 'Escape':
         e.preventDefault();
         if (ed) finishEditing();
+        else if (severalRef.current) setSeveral(null);
         else if (p) setPicked(null);
         else if (latest.current.tool !== 'edit') onTool('edit');
         return;
@@ -647,6 +767,31 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
           finishEditing();
         }
         return;
+    }
+    if (!ed && combo === 'Mod+A') {
+      // Everything on the page.
+      e.preventDefault();
+      const page = severalRef.current?.page ?? p?.page ?? pageInView().page;
+      const list = itemsRef.current[page];
+      if (list) selectThings(page, thingsIn(page, [0, 0, info.pages[page].width, info.pages[page].height]));
+      return;
+    }
+    const many = severalRef.current;
+    if (many) {
+      const nudge = /^(Shift\+)?(Left|Right|Up|Down)$/.exec(combo ?? '');
+      if (combo === 'Delete' || combo === 'Backspace') placeSeveral(null);
+      else if (nudge) {
+        const step = nudge[1] ? 10 : 1;
+        const dx = nudge[2] === 'Left' ? -step : nudge[2] === 'Right' ? step : 0;
+        const dy = nudge[2] === 'Up' ? -step : nudge[2] === 'Down' ? step : 0;
+        placeSeveral(() => [dx, dy]);
+      } else if (combo === 'Mod+C') {
+        const list = itemsRef.current[many.page];
+        const text = (list?.texts ?? []).filter((it) => many.things.some((th) => sameThing(th, { kind: 'text', id: it.key }))).map((it) => it.text);
+        if (text.length > 0) void writeText(text.join('\n')).catch((err) => latest.current.onError(String(err)));
+      } else if (combo && !onShortcut(combo)) return;
+      e.preventDefault();
+      return;
     }
     if (p) {
       // A selected object: arrows nudge it, Delete removes it.
@@ -746,6 +891,11 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
     e.stopPropagation();
     const el = pageEls.current[page];
     if (!el) return;
+    const typingHere = editingRef.current?.page === page && editingRef.current.key === it.key;
+    if ((e.ctrlKey || e.metaKey || (e.shiftKey && !typingHere)) && e.detail === 1) {
+      if (it.editable) toggleThing(page, { kind: 'text', id: it.key });
+      return;
+    }
     const at = nearestEdge(it, pointIn(e, el, pxPerPt).x);
     if (e.detail === 2) {
       const [a, b] = wordAt(it.text, at);
@@ -774,17 +924,138 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
     window.addEventListener('mouseup', up);
   };
 
+  /** What is drawn on a page in `rect`, as a picture to drag along. */
+  const pictureOf = (page: number, rect: Rect): string | null => {
+    const canvas = canvases.current[page];
+    const s = drawnAt.current.get(page);
+    if (!canvas || !s) return null;
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(rect[2] * s));
+    c.height = Math.max(1, Math.round(rect[3] * s));
+    c.getContext('2d')?.drawImage(canvas, rect[0] * s, rect[1] * s, rect[2] * s, rect[3] * s, 0, 0, c.width, c.height);
+    try {
+      return c.toDataURL();
+    } catch {
+      return null;
+    }
+  };
+
+  /** Everything on a page that `area` touches, but for its background. */
+  const thingsIn = (page: number, area: Rect): Thing[] => {
+    const list = itemsRef.current[page];
+    const size = info.pages[page];
+    if (!list) return [];
+    return [
+      ...list.graphics.filter((g) => !coversPage(size, rectOf(g)) && touches(rectOf(g), area)).map((g): Thing => ({ kind: 'graphic', id: g.id })),
+      ...list.stamps.filter((s) => touches(rectOf(s), area)).map((s): Thing => ({ kind: 'stamp', id: s.id })),
+      ...list.texts.filter((x) => x.editable && x.text !== '' && touches(rectOf(x), area)).map((x): Thing => ({ kind: 'text', id: x.key })),
+    ];
+  };
+
+  /** Drag a box around things to select them; a press that doesn't move is `click`. */
+  const startBox = (e: React.MouseEvent, page: number, click: () => void) => {
+    const el = pageEls.current[page];
+    if (!el) return;
+    const add = e.shiftKey || e.ctrlKey || e.metaKey;
+    const from = pointIn(e, el, pxPerPt);
+    let area: Rect | null = null;
+    const move = (m: MouseEvent) => {
+      const to = pointIn(m, el, latest.current.pxPerPt);
+      const r = between(from.x, from.y, to.x, to.y);
+      if (!area && Math.hypot(r[2], r[3]) * latest.current.pxPerPt < 4) return;
+      area = r;
+      setBox({ page, rect: r });
+    };
+    const stop = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      window.removeEventListener('keydown', key, true);
+      setBox(null);
+    };
+    const up = () => {
+      stop();
+      if (!area) return click();
+      const found = thingsIn(page, area);
+      const had = add ? selectedThings(page) : [];
+      selectThings(page, [...had, ...found.filter((x) => !had.some((h) => sameThing(h, x)))]);
+    };
+    const key = (k: KeyboardEvent) => {
+      if (k.key !== 'Escape') return;
+      k.preventDefault();
+      k.stopPropagation();
+      stop();
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    window.addEventListener('keydown', key, true);
+  };
+
+  /** A press on one of several selected things: they all move. A click selects it alone. */
+  const onSeveralDown = (e: React.MouseEvent, th: Thing) => {
+    const now = severalRef.current;
+    if (e.button !== 0 || !now) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const { page } = now;
+    if (e.shiftKey || e.ctrlKey || e.metaKey) return toggleThing(page, th);
+    focusInput();
+    const start = { x: e.clientX, y: e.clientY };
+    const point = pointIn(e, pageEls.current[page] ?? (e.currentTarget as HTMLElement), pxPerPt);
+    const rects = now.things.map((x) => thingRect(page, x)).filter((r) => r !== null);
+    const all = around(rects);
+    const targets = pdfTargets(info.pages[page], itemsRef.current[page], now.things);
+    let ghosts: (string | null)[] | null = null;
+    let by: [number, number] = [0, 0];
+    const move = (m: MouseEvent) => {
+      const px = latest.current.pxPerPt;
+      if (!ghosts && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 3) return;
+      ghosts ??= rects.map((r) => pictureOf(page, r));
+      const to: Rect = [all[0] + (m.clientX - start.x) / px, all[1] + (m.clientY - start.y) / px, all[2], all[3]];
+      const s = latest.current.snap && !m.altKey ? snapMove(to, targets, SNAP_PIXELS / px) : { rect: to, guides: [] };
+      by = [s.rect[0] - all[0], s.rect[1] - all[1]];
+      setSeveralDrag({ by, guides: s.guides, ghosts });
+    };
+    const stop = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      window.removeEventListener('keydown', key, true);
+      setSeveralDrag(null);
+    };
+    const up = () => {
+      stop();
+      if (ghosts) return placeSeveral(() => by);
+      if (th.kind !== 'text') return pick({ kind: th.kind, page, id: Number(th.id) });
+      const it = textBox(page, String(th.id));
+      if (it) startEditing(page, it.key, nearestEdge(it, point.x));
+    };
+    const key = (k: KeyboardEvent) => {
+      if (k.key !== 'Escape') return;
+      k.preventDefault();
+      k.stopPropagation();
+      stop();
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    window.addEventListener('keydown', key, true);
+  };
+
   /** A press on a picture, shape, signature (or a frame's handle): select it, drag to move or resize. */
   const onObjectDown = (e: React.MouseEvent, p: Picked | { kind: 'text'; page: number; id: string }, rect: Rect, mode: Drag['mode']) => {
     if (e.button !== 0) return;
     if (latest.current.tool !== 'edit' && p.kind !== 'text') return;
     e.preventDefault();
     e.stopPropagation();
+    const size = info.pages[p.page];
+    if (p.kind !== 'text' && mode === 'move' && (e.ctrlKey || e.metaKey || e.shiftKey)) return toggleThing(p.page, p);
+    if (p.kind === 'graphic' && mode === 'move' && coversPage(size, rect)) {
+      // The page's background (a scan, a coloured page): a drag on it draws a box, a click selects it.
+      return startBox(e, p.page, () => pick(p));
+    }
     if (p.kind !== 'text') pick(p);
     const canvas = canvases.current[p.page];
     const start = { x: e.clientX, y: e.clientY };
     const list = itemsRef.current[p.page];
-    const targets = pdfTargets(info.pages[p.page], list, p);
+    const targets = pdfTargets(size, list, [p]);
     const line = p.kind === 'text' ? list?.texts.find((it) => it.key === p.id) : undefined;
     const baseline = line ? line.baseline - line.y : 0;
     let ghost: string | null = null;
@@ -795,17 +1066,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
       const dy = (m.clientY - start.y) / px;
       if (!d.moved && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 3) return;
       if (!d.moved && canvas && drawnAt.current.has(p.page)) {
-        // A copy of what is under the frame, to drag along.
-        const s = drawnAt.current.get(p.page) ?? 1;
-        const c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(rect[2] * s));
-        c.height = Math.max(1, Math.round(rect[3] * s));
-        c.getContext('2d')?.drawImage(canvas, rect[0] * s, rect[1] * s, rect[2] * s, rect[3] * s, 0, 0, c.width, c.height);
-        try {
-          ghost = c.toDataURL();
-        } catch {
-          ghost = null;
-        }
+        ghost = pictureOf(p.page, rect);
       }
       d.moved = true;
       const keepAspect = p.kind === 'stamp' || !m.shiftKey;
@@ -862,14 +1123,20 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
       return;
     }
     e.preventDefault();
-    finishEditing();
-    setPicked(null);
+    const add = e.shiftKey || e.ctrlKey || e.metaKey;
+    if (!add) {
+      finishEditing();
+      setPicked(null);
+      setSeveral(null);
+    }
     focusInput();
+    startBox(e, page, () => undefined);
   };
 
   const addTextAt = (page: number, x: number, y: number) => {
     finishEditing();
     setPicked(null);
+    setSeveral(null);
     onTool('edit');
     void enqueue(async () => {
       // The click is where the top of the letters goes; the editor takes the baseline.
@@ -880,14 +1147,18 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
     });
   };
 
-  const menuAt = (e: React.MouseEvent, page: number, target: { text?: PdfText; object?: Picked }) => {
+  const menuAt = (e: React.MouseEvent, page: number, target: { text?: PdfText; object?: Picked; several?: boolean }) => {
     e.preventDefault();
     e.stopPropagation();
     const el = pageEls.current[page];
     if (!el) return;
     const at = pointIn(e, el, pxPerPt);
     const list: MenuItem[] = [];
-    if (target.text) {
+    if (target.several) {
+      const count = severalRef.current?.things.length ?? 0;
+      if (count > 1) list.push(...arrangeItems(t, count, arrange), { separator: true });
+      list.push({ label: t.pdfDelete, onClick: () => placeSeveral(null) });
+    } else if (target.text) {
       const it = target.text;
       if (it.editable) {
         list.push({ label: t.pdfEditText, onClick: () => startEditing(page, it.key, nearestEdge(it, at.x)) });
@@ -948,6 +1219,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
     if (tool !== 'edit') {
       finishEditing();
       setPicked(null);
+      setSeveral(null);
     }
   }, [tool, finishEditing]);
 
@@ -981,6 +1253,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
           e.preventDefault();
           finishEditing();
           setPicked(null);
+          setSeveral(null);
         }
       }}
     >
@@ -1127,6 +1400,24 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
                     </>
                   );
                 })()}
+              {several?.page === i &&
+                (() => {
+                  // Those an undo took away aren't there any more.
+                  const at = several.things.map((th) => ({ th, r: thingRect(i, th, list) })).filter((x): x is { th: Thing; r: Rect } => x.r !== null);
+                  return (
+                    <div className="absolute inset-0 z-30 [&>*]:pointer-events-auto pointer-events-none" onContextMenu={(e) => menuAt(e, i, { several: true })}>
+                      <ObjectFrames
+                        rects={at.map((x) => x.r)}
+                        by={severalDrag?.by ?? [0, 0]}
+                        ghosts={severalDrag?.ghosts ?? []}
+                        pxPerPt={pxPerPt}
+                        onStart={(e, j) => onSeveralDown(e, at[j].th)}
+                      />
+                    </div>
+                  );
+                })()}
+              {severalDrag && several?.page === i && <GuideLines guides={severalDrag.guides} pxPerPt={pxPerPt} />}
+              {box?.page === i && <PickBox rect={box.rect} pxPerPt={pxPerPt} />}
               {drag?.page === i && <GuideLines guides={drag.guides} pxPerPt={pxPerPt} />}
               {drag?.kind === 'text' && drag.page === i && (
                 <>

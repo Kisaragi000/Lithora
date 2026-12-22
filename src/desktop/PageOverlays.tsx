@@ -128,6 +128,49 @@ export function ObjectFrame({
   );
 }
 
+/** The frames of several objects selected together (moved by `by` while they are dragged). */
+export function ObjectFrames({
+  rects,
+  by,
+  ghosts,
+  pxPerPt,
+  onStart,
+}: {
+  rects: Rect[];
+  by: [number, number];
+  ghosts: (string | null)[];
+  pxPerPt: number;
+  onStart(e: React.MouseEvent, index: number): void;
+}) {
+  return (
+    <>
+      {rects.map((r, i) => (
+        <div
+          key={i}
+          data-object-frame=""
+          // (Not around a line of text: it would cover the letters' edges.)
+          className={`absolute z-10 cursor-move border border-[#376FA3] bg-[#6C9FCB]/10 ${r[3] * pxPerPt > 28 ? 'outline outline-1 outline-white/70' : ''}`}
+          style={{ left: (r[0] + by[0]) * pxPerPt, top: (r[1] + by[1]) * pxPerPt, width: r[2] * pxPerPt, height: r[3] * pxPerPt }}
+          onMouseDown={(e) => onStart(e, i)}
+        >
+          {ghosts[i] && <img alt="" src={ghosts[i] ?? ''} draggable={false} className="pointer-events-none absolute inset-0 h-full w-full opacity-75" />}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** The box dragged around things to select them. */
+export function PickBox({ rect, pxPerPt }: { rect: Rect; pxPerPt: number }) {
+  return (
+    <div
+      data-pick-box=""
+      className="pointer-events-none absolute z-40 border border-[#376FA3] bg-[#6C9FCB]/20"
+      style={{ left: rect[0] * pxPerPt, top: rect[1] * pxPerPt, width: rect[2] * pxPerPt, height: rect[3] * pxPerPt }}
+    />
+  );
+}
+
 /** Where the "+" strips start past the table's edge (its border can still be grabbed there), and how thick they are, in pixels. */
 export const STRIP_GAP = 7;
 export const STRIP = 16;

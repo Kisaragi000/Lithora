@@ -20,6 +20,7 @@ import { strings } from './strings';
 import { UpdateButton } from './UpdateButton';
 import { issueMessage, suggestionLabel } from './proofText';
 import { ContextMenu, MenuItem } from './ContextMenu';
+import { arrangeItems } from './arrange';
 import { LinkDialog, PrintDialog, RecoveryDialog, SymbolDialog, TextDialog, WordCountDialog, WordCountInfo } from './Dialogs';
 import { FindBar, FindQuery } from './FindBar';
 import { storeSnap, storedSnap } from './snap';
@@ -758,6 +759,16 @@ export const DesktopApp: React.FC = () => {
     const doc = docsRef.current.find((d) => d.id === activeId);
     if (!doc) return;
     const items: MenuItem[] = [];
+    if (doc.objects.length > 1) {
+      items.push(
+        ...arrangeItems(t, doc.objects.length, (how) => void view.current?.arrange(how)),
+        { separator: true },
+        { label: t.groupObjects, disabled: !doc.objectFloating, onClick: () => onCommand('arrange.group') },
+        { separator: true },
+      );
+    } else if (doc.objectGroup) {
+      items.push({ label: t.ungroupObjects, onClick: () => onCommand('arrange.ungroup') }, { separator: true });
+    }
     if (doc.object) {
       items.push(
         { label: t.wrapInFront, onClick: () => onCommand('arrange.wrap', { wrap: 'inFrontOfText' }) },

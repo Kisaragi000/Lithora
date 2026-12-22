@@ -281,6 +281,16 @@ const en = {
   snapping: 'Snapping',
   snapToGuides: 'Line up with guides while dragging',
   snapHint: 'Pictures, shapes, text boxes and table borders stick to margins, to each other and to equal widths. Hold Alt to drag freely.',
+  arrangeLeft: 'Line up left sides',
+  arrangeCenter: 'Line up middles, one under another',
+  arrangeRight: 'Line up right sides',
+  arrangeTop: 'Line up tops',
+  arrangeMiddle: 'Line up middles, side by side',
+  arrangeBottom: 'Line up bottoms',
+  arrangeAcross: 'Space evenly across',
+  arrangeDown: 'Space evenly down',
+  groupObjects: 'Group',
+  ungroupObjects: 'Ungroup',
 };
 
 export type WordStrings = typeof en;
@@ -555,6 +565,16 @@ const ru: WordStrings = {
   snapping: 'Привязка',
   snapToGuides: 'Выравнивать по направляющим при перетаскивании',
   snapHint: 'Рисунки, фигуры, надписи и границы таблиц прилипают к полям, друг к другу и к равной ширине. Удерживайте Alt, чтобы двигать свободно.',
+  arrangeLeft: 'Выровнять по левому краю',
+  arrangeCenter: 'Выровнять по центру, друг под другом',
+  arrangeRight: 'Выровнять по правому краю',
+  arrangeTop: 'Выровнять по верхнему краю',
+  arrangeMiddle: 'Выровнять по середине, в ряд',
+  arrangeBottom: 'Выровнять по нижнему краю',
+  arrangeAcross: 'Равные промежутки по горизонтали',
+  arrangeDown: 'Равные промежутки по вертикали',
+  groupObjects: 'Сгруппировать',
+  ungroupObjects: 'Разгруппировать',
 };
 
 const hy: WordStrings = {
@@ -827,6 +847,16 @@ const hy: WordStrings = {
   snapping: 'Կպչում',
   snapToGuides: 'Քաշելիս հավասարեցնել ուղեցույցներով',
   snapHint: 'Նկարները, պատկերները, տեքստային վանդակները և աղյուսակի եզրագծերը կպչում են լուսանցքներին, իրար և հավասար լայնությանը։ Ազատ քաշելու համար սեղմած պահեք Alt-ը։',
+  arrangeLeft: 'Հավասարեցնել ձախ եզրերը',
+  arrangeCenter: 'Հավասարեցնել կենտրոնները՝ իրար տակ',
+  arrangeRight: 'Հավասարեցնել աջ եզրերը',
+  arrangeTop: 'Հավասարեցնել վերևի եզրերը',
+  arrangeMiddle: 'Հավասարեցնել կենտրոնները՝ կողք կողքի',
+  arrangeBottom: 'Հավասարեցնել ներքևի եզրերը',
+  arrangeAcross: 'Հավասար բացեր հորիզոնական',
+  arrangeDown: 'Հավասար բացեր ուղղահայաց',
+  groupObjects: 'Խմբավորել',
+  ungroupObjects: 'Ապախմբավորել',
 };
 
 export const wordStrings = { en, ru, hy };

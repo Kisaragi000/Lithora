@@ -14,6 +14,17 @@ and in Lithora's update prompt.
   other tables and the margins. The widths are shown while you drag. Row borders stick where
   rows get equally tall.
 
+**Select and move several things at once**
+- Drag a box around pictures, shapes and text boxes (start beside the page or in its margins),
+  or Shift+click or Ctrl+click them one by one. Then drag, nudge, copy or delete them together.
+  In a PDF this works for lines of text and signatures too, and Ctrl+A selects the whole page.
+- Right-click them to line them up by a side or their middles, or to space them evenly. In
+  documents they can also be grouped into one.
+- Hold Ctrl and drag to select several separate pieces of text, or Ctrl+double-click words, and
+  format, copy or delete them together.
+- Drag selected text to move it; hold Ctrl to drag a copy.
+- Copied shapes now paste, next to the originals. (Copying a shape alone used to paste nothing.)
+
 **Tables that grow with a click**
 - Point at a table and a + strip appears along its right and bottom edges: click it to add a
   column or a row at the end.
