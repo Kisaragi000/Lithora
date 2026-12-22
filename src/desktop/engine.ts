@@ -49,8 +49,13 @@ export interface DocState {
   /** Vertical alignment: the table cell's in a table, otherwise the page's. */
   valign: 'top' | 'center' | 'justify' | 'bottom';
   trackChanges: boolean;
-  /** The selected picture or shape's frame. */
+  /** The selected picture, shape or text box's frame. */
   object: Mark | null;
+  objectKind: 'picture' | 'shape' | 'textBox' | null;
+  /** The selected object floats, so the arrow keys can nudge it. */
+  objectFloating: boolean;
+  /** The frame of the text box the cursor is typing in. */
+  textBox: Mark | null;
   lineSpacing: number | null;
   /** Format Painter holds formatting for the next selection. */
   painter: boolean;
@@ -153,11 +158,57 @@ interface CommandReply {
 
 /** A table border or selection area under the pointer (page points). */
 export interface TableSpot {
-  kind: 'column' | 'row' | 'corner' | 'selectColumn' | 'selectRow' | 'selectTable';
+  /**
+   * A border to drag (column, row, corner), an area that selects (selectColumn, selectRow,
+   * selectTable), the handle that moves the table (moveTable), or a "+" between two rows or
+   * columns (insertRow, insertColumn).
+   */
+  kind: 'column' | 'row' | 'corner' | 'selectColumn' | 'selectRow' | 'selectTable' | 'moveTable' | 'insertRow' | 'insertColumn';
   x0: number;
   y0: number;
   x1: number;
   y1: number;
+  /** The middle of a "+" button. */
+  cx?: number;
+  cy?: number;
+}
+
+/** A table as drawn on a page. */
+export interface TableGuide {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  /** Its column borders, left to right, and its row borders on the page, top to bottom. */
+  cols: number[];
+  rows: number[];
+  startsHere: boolean;
+  movable: boolean;
+  /** Where `table.insertAt` adds a column or a row at the end; null when it can't. */
+  addColumn: [number, number] | null;
+  addRow: [number, number] | null;
+}
+
+interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What things dragged on a page line up with. */
+export interface PageGuides {
+  width: number;
+  height: number;
+  /** The text area inside the margins. */
+  body: Area;
+  objects: Area[];
+  tables: TableGuide[];
+}
+
+/** A match of what the Find bar looks for. */
+export interface FindMark extends Mark {
+  current: boolean;
 }
 
 export const engine = {
@@ -193,6 +244,9 @@ export const engine = {
   /** What a table has under a point: a border to drag, or a place that selects a row or column. */
   tableSpot: (doc: number, page: number, x: number, y: number) =>
     invoke<TableSpot | null>('engine_table_spot', { doc, page, x, y }),
+  pageGuides: (doc: number, page: number) => invoke<PageGuides | null>('engine_page_guides', { doc, page }),
+  findMarks: (doc: number, text: string, matchCase: boolean, wholeWord: boolean) =>
+    invoke<FindMark[]>('engine_find_marks', { doc, text, matchCase, wholeWord }),
   doubleClick: (doc: number, page: number, x: number, y: number) => invoke<DocState>('engine_double_click', { doc, page, x, y }),
   fonts: (doc: number) => invoke<string[]>('engine_fonts', { doc }),
   printers: () => invoke<Printer[]>('print_printers'),

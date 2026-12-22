@@ -48,6 +48,8 @@ pub fn run() {
             engine::engine_key,
             engine::engine_click,
             engine::engine_table_spot,
+            engine::guides::engine_page_guides,
+            engine::guides::engine_find_marks,
             engine::engine_double_click,
             engine::engine_command,
             engine::engine_save,

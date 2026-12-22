@@ -13,7 +13,7 @@ import type { Language } from '../types/document';
 import { LithoraLogo } from '../components/LithoraLogo';
 import { DropOverlay } from '../components/DropOverlay';
 import { listenForFileDrops } from './fileDrop';
-import { DocState, engine, OPEN_EXTENSIONS, ProofIssue, RecoveredDoc, SAVE_FILTERS } from './engine';
+import { DocState, engine, FindMark, OPEN_EXTENSIONS, ProofIssue, RecoveredDoc, SAVE_FILTERS } from './engine';
 import { forgetScroll, PageView, PageViewHandle } from './PageView';
 import { Ribbon, RibbonAction } from './Ribbon';
 import { strings } from './strings';
@@ -21,7 +21,8 @@ import { UpdateButton } from './UpdateButton';
 import { issueMessage, suggestionLabel } from './proofText';
 import { ContextMenu, MenuItem } from './ContextMenu';
 import { LinkDialog, PrintDialog, RecoveryDialog, SymbolDialog, TextDialog, WordCountDialog, WordCountInfo } from './Dialogs';
-import { FindBar } from './FindBar';
+import { FindBar, FindQuery } from './FindBar';
+import { storeSnap, storedSnap } from './snap';
 import { HistoryState, PanelKind, SidePanel } from './SidePanel';
 import { OWN_TITLE_BAR, WindowControls } from './WindowControls';
 import { SettingsMenu, autosaveLabel, storeAutosave, storeUpdateCheck, storedAutosave, storedUpdateCheck } from './Settings';
@@ -156,6 +157,15 @@ export const DesktopApp: React.FC = () => {
     setUpdateCheckState(on);
     storeUpdateCheck(on);
   }, []);
+  /** Whether what is dragged sticks to guides. */
+  const [snap, setSnapState] = useState(storedSnap);
+  const setSnap = useCallback((on: boolean) => {
+    setSnapState(on);
+    storeSnap(on);
+  }, []);
+  /** What the Find bar looks for, and where its matches are in the document shown. */
+  const [findQuery, setFindQuery] = useState<FindQuery | null>(null);
+  const [findMarks, setFindMarks] = useState<{ doc: number; marks: FindMark[] } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   /** The status bar's word count: the document's, and the selection's when there is one. */
   const [words, setWords] = useState<{ total: number; selected: number | null } | null>(null);
@@ -1009,6 +1019,22 @@ export const DesktopApp: React.FC = () => {
   };
 
   const dialogAsk = useCallback((name: string, params?: Record<string, unknown>) => ask_(name, params, true), [ask_]);
+  // Every match is highlighted while the Find bar is open, and again after each change.
+  useEffect(() => {
+    if (!active || !findBar || !findQuery?.text) {
+      setFindMarks(null);
+      return;
+    }
+    let current = true;
+    const doc = active.id;
+    engine
+      .findMarks(doc, findQuery.text, findQuery.matchCase, findQuery.wholeWord)
+      .then((marks) => current && setFindMarks({ doc, marks }), () => current && setFindMarks(null));
+    return () => {
+      current = false;
+    };
+  }, [active, findBar, findQuery]);
+
   const applyCommands = (list: Commands) => void view.current?.commands(list);
   const thesaurusLookup = useCallback(() => (activeId === null ? Promise.reject(new Error('no document')) : engine.thesaurus(activeId)), [activeId]);
   const unit = lang === 'en' ? ('in' as const) : ('cm' as const);
@@ -1191,7 +1217,7 @@ export const DesktopApp: React.FC = () => {
           >
             <History className="h-4 w-4 text-[#376FA3]" /> <span className={HEADER_LABEL[lang]}>{t.history}</span>
           </button>
-          <SettingsMenu t={t} autosave={autosave} onAutosave={setAutosave} updateCheck={updateCheck} onUpdateCheck={setUpdateCheck} labelClass={HEADER_LABEL[lang]} />
+          <SettingsMenu t={t} autosave={autosave} onAutosave={setAutosave} updateCheck={updateCheck} onUpdateCheck={setUpdateCheck} snap={snap} onSnap={setSnap} labelClass={HEADER_LABEL[lang]} />
           <button
             type="button"
             disabled={!active}
@@ -1378,8 +1404,10 @@ export const DesktopApp: React.FC = () => {
           t={t}
           replaceMode={findBar === 'replace'}
           onCommand={(name, params) => ask_(name, params, true)}
+          onQuery={setFindQuery}
           onClose={() => {
             setFindBar(null);
+            setFindQuery(null);
             view.current?.focus();
           }}
         />
@@ -1427,6 +1455,7 @@ export const DesktopApp: React.FC = () => {
             onSelection={setPdfSel}
             onMenu={(x, y, items) => setMenu({ x, y, items })}
             onShowFonts={() => setDialog({ kind: 'pdfFonts' })}
+            snap={snap}
           />
         </div>
       ) : active ? (
@@ -1435,6 +1464,7 @@ export const DesktopApp: React.FC = () => {
           <PageView
             key={active.id}
             ref={view}
+            t={t}
             doc={active}
             zoom={zoom}
             onState={updateDoc}
@@ -1443,6 +1473,9 @@ export const DesktopApp: React.FC = () => {
             onCurrentPage={setCurrentPage}
             onContextMenu={(x, y) => void openContextMenu(x, y)}
             readOnly={readMode}
+            snap={snap}
+            unit={unit}
+            findMarks={findBar && findMarks?.doc === active.id ? findMarks.marks : null}
           />
           {panel && !readMode && (
             <SidePanel

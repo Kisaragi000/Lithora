@@ -72,11 +72,13 @@ interface MenuProps {
   onAutosave(seconds: number): void;
   updateCheck: boolean;
   onUpdateCheck(on: boolean): void;
+  snap: boolean;
+  onSnap(on: boolean): void;
   /** Classes for the button's name, which hides on a narrow window (the icon stays). */
   labelClass?: string;
 }
 
-export function SettingsMenu({ t, autosave, onAutosave, updateCheck, onUpdateCheck, labelClass }: MenuProps) {
+export function SettingsMenu({ t, autosave, onAutosave, updateCheck, onUpdateCheck, snap, onSnap, labelClass }: MenuProps) {
   const [open, setOpen] = useState(false);
   const [about, setAbout] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -122,6 +124,12 @@ export function SettingsMenu({ t, autosave, onAutosave, updateCheck, onUpdateChe
                 );
               })}
             </div>
+            <p className="mt-3 border-t border-slate-200 px-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-[#376FA3]">{t.snapping}</p>
+            <label className="mt-1 flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-[13px] text-slate-700 hover:bg-slate-100">
+              <input type="checkbox" checked={snap} onChange={(e) => onSnap(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#376FA3]" />
+              <span>{t.snapToGuides}</span>
+            </label>
+            <p className="px-1 text-[12px] leading-snug text-slate-500">{t.snapHint}</p>
             <p className="mt-3 border-t border-slate-200 px-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-[#376FA3]">{t.updates}</p>
             <label className="mt-1 flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-[13px] text-slate-700 hover:bg-slate-100">
               <input

@@ -3,10 +3,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import type { Strings } from './strings';
 
+export interface FindQuery {
+  text: string;
+  matchCase: boolean;
+  wholeWord: boolean;
+}
+
 export function FindBar({
   t,
   replaceMode,
   onCommand,
+  onQuery,
   onClose,
 }: {
   t: Strings;
@@ -14,6 +21,8 @@ export function FindBar({
   replaceMode: boolean;
   /** Runs an engine command and resolves to its answer. */
   onCommand(name: string, params?: Record<string, unknown>): Promise<unknown>;
+  /** What is looked for now, so the page can highlight every match. */
+  onQuery(query: FindQuery): void;
   onClose(): void;
 }) {
   const [text, setText] = useState('');
@@ -39,13 +48,18 @@ export function FindBar({
       setStatus('');
       return;
     }
+    // From the start of the match found so far: a longer word is looked for in the same place.
+    await onCommand('select.collapse', { end: false });
     const r = (await onCommand('edit.find', opts())) as { count?: number } | null;
     setStatus(countText(r?.count ?? 0));
   };
 
   // Search as you type, after a short pause.
   useEffect(() => {
-    const timer = setTimeout(() => void search(), 250);
+    const timer = setTimeout(() => {
+      onQuery({ text, matchCase, wholeWord });
+      void search();
+    }, 250);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, matchCase, wholeWord]);

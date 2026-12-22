@@ -276,6 +276,11 @@ const en = {
   updateAutomatically: 'Update automatically',
   previousPage: 'Previous page',
   nextPage: 'Next page',
+  addColumn: 'Add a column',
+  addRow: 'Add a row',
+  snapping: 'Snapping',
+  snapToGuides: 'Line up with guides while dragging',
+  snapHint: 'Pictures, shapes, text boxes and table borders stick to margins, to each other and to equal widths. Hold Alt to drag freely.',
 };
 
 export type WordStrings = typeof en;
@@ -545,6 +550,11 @@ const ru: WordStrings = {
   updateAutomatically: 'Обновлять автоматически',
   previousPage: 'Предыдущая страница',
   nextPage: 'Следующая страница',
+  addColumn: 'Добавить столбец',
+  addRow: 'Добавить строку',
+  snapping: 'Привязка',
+  snapToGuides: 'Выравнивать по направляющим при перетаскивании',
+  snapHint: 'Рисунки, фигуры, надписи и границы таблиц прилипают к полям, друг к другу и к равной ширине. Удерживайте Alt, чтобы двигать свободно.',
 };
 
 const hy: WordStrings = {
@@ -812,6 +822,11 @@ const hy: WordStrings = {
   updateAutomatically: 'Թարմացնել ավտոմատ',
   previousPage: 'Նախորդ էջ',
   nextPage: 'Հաջորդ էջ',
+  addColumn: 'Ավելացնել սյունակ',
+  addRow: 'Ավելացնել տող',
+  snapping: 'Կպչում',
+  snapToGuides: 'Քաշելիս հավասարեցնել ուղեցույցներով',
+  snapHint: 'Նկարները, պատկերները, տեքստային վանդակները և աղյուսակի եզրագծերը կպչում են լուսանցքներին, իրար և հավասար լայնությանը։ Ազատ քաշելու համար սեղմած պահեք Alt-ը։',
 };
 
 export const wordStrings = { en, ru, hy };

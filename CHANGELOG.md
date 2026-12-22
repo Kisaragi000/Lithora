@@ -3,6 +3,35 @@
 Each version's notes also appear on its [release page](https://github.com/Kisaragi000/Lithora/releases)
 and in Lithora's update prompt.
 
+## 0.7.0
+
+**Snapping**
+- Drag a picture, shape, text box, signature or table and it lines up by itself with the
+  margins, the middle of the page, other objects and table borders. A pink guide shows what it
+  lined up with. In PDFs, lines of text also line up with each other. Hold Alt to drag freely,
+  or turn it off in Settings.
+- A dragged table column border sticks where columns get equally wide, and to the borders of
+  other tables and the margins. The widths are shown while you drag. Row borders stick where
+  rows get equally tall.
+
+**Tables that grow with a click**
+- Point at a table and a + strip appears along its right and bottom edges: click it to add a
+  column or a row at the end.
+- Point just above a column border, or just left of a row border, for a + that adds one there.
+- Drag the handle at a table's top-left corner to move the whole table; click it to select it.
+
+**Easier to work with**
+- Pictures, shapes and signatures move in one go: press and drag, without selecting them first.
+  The object itself follows the pointer, and Esc puts it back.
+- Text boxes can be moved by their border and resized from their handles.
+- Pictures, shapes and text boxes resize from the side you drag, with their size shown.
+- Arrow keys nudge a selected object that floats on the page (Shift for bigger steps).
+- Find highlights every match in the document, the selected one in orange, and typing a longer
+  word keeps looking from the same place.
+- Less work per key press: only the part of a page that changed is drawn again. (Lithora was
+  meant to do this already, but redrew the whole page.)
+- In a PDF, what you drag now follows the pointer, not only its frame.
+
 ## 0.6.0
 
 **Open, edit and sign PDFs**

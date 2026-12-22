@@ -13,6 +13,8 @@ import { GripVertical } from 'lucide-react';
 import { keyCombo } from './PageView';
 import type { MenuItem } from './ContextMenu';
 import type { Strings } from './strings';
+import { GuideLines } from './PageOverlays';
+import { GuideLine, Handle, SNAP_PIXELS, SnapTargets, addRect, noTargets, resizeRect, snapMove, snapResize } from './snap';
 import { letterCount, letterIndex, pdf, PdfEditReply, PdfInfo, PdfPageItems, PdfStyleChange, PdfText, Rect, utf16Index } from './pdf';
 
 const CSS_DPI = 96;
@@ -58,9 +60,9 @@ interface PdfViewProps {
   onSelection(sel: PdfSelection | null): void;
   onMenu(x: number, y: number, items: MenuItem[]): void;
   onShowFonts(): void;
+  /** What is dragged sticks to what it lines up with (Alt lets go). */
+  snap: boolean;
 }
-
-type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
 /** A picture, shape, signature or line being dragged. */
 interface Drag {
@@ -70,10 +72,9 @@ interface Drag {
   mode: 'move' | Handle;
   /** Where it was, in points. */
   rect: Rect;
-  /** How far the pointer moved, in points. */
-  dx: number;
-  dy: number;
-  keepAspect: boolean;
+  /** Where it goes, and what it lines up with there. */
+  to: Rect;
+  guides: GuideLine[];
   /** The picture under the frame, to show where it goes. */
   ghost: string | null;
   moved: boolean;
@@ -97,33 +98,27 @@ const union = (a: Rect, b: Rect): Rect => {
 const grow = (r: Rect, mx: number, my = mx): Rect => [r[0] - mx, r[1] - my, r[2] + 2 * mx, r[3] + 2 * my];
 const rectOf = (o: { x: number; y: number; width: number; height: number }): Rect => [o.x, o.y, o.width, o.height];
 
-/** A frame's new rectangle when `handle` is dragged by (dx, dy) points. */
-function resizedRect(r: Rect, handle: Handle, dx: number, dy: number, keepAspect: boolean): Rect {
-  let [x0, y0] = [r[0], r[1]];
-  let [x1, y1] = [r[0] + r[2], r[1] + r[3]];
-  if (handle.includes('w')) x0 += dx;
-  if (handle.includes('e')) x1 += dx;
-  if (handle.includes('n')) y0 += dy;
-  if (handle.includes('s')) y1 += dy;
-  const min = 4;
-  if (x1 - x0 < min) handle.includes('w') ? (x0 = x1 - min) : (x1 = x0 + min);
-  if (y1 - y0 < min) handle.includes('n') ? (y0 = y1 - min) : (y1 = y0 + min);
-  if (keepAspect && handle.length === 2) {
-    // Follow whichever way the pointer moved most, keeping the proportions.
-    const k = Math.max((x1 - x0) / r[2], (y1 - y0) / r[3]);
-    const w = r[2] * k;
-    const h = r[3] * k;
-    if (handle.includes('w')) x0 = x1 - w;
-    else x1 = x0 + w;
-    if (handle.includes('n')) y0 = y1 - h;
-    else y1 = y0 + h;
-  }
-  return [x0, y0, x1 - x0, y1 - y0];
-}
+const dragRect = (d: Drag): Rect => d.to;
 
-function dragRect(d: Drag): Rect {
-  if (d.mode === 'move') return [d.rect[0] + d.dx, d.rect[1] + d.dy, d.rect[2], d.rect[3]];
-  return resizedRect(d.rect, d.mode, d.dx, d.dy, d.keepAspect);
+/**
+ * What a dragged line, picture, shape or signature lines up with: the page's edges and middle,
+ * and the sides of everything else on it. Lines of text line up on their baselines.
+ */
+function pdfTargets(page: { width: number; height: number }, list: PdfPageItems | undefined, self: { kind: Drag['kind']; id: number | string }): SnapTargets {
+  const t = noTargets();
+  addRect(t, [0, 0, page.width, page.height]);
+  // A shape as big as the page is its background.
+  const add = (o: { x: number; y: number; width: number; height: number }) => {
+    if (o.width < page.width * 0.98 || o.height < page.height * 0.98) addRect(t, rectOf(o));
+  };
+  for (const g of list?.graphics ?? []) if (self.kind !== 'graphic' || self.id !== g.id) add(g);
+  for (const s of list?.stamps ?? []) if (self.kind !== 'stamp' || self.id !== s.id) add(s);
+  for (const it of list?.texts ?? []) {
+    if ((self.kind === 'text' && self.id === it.key) || !it.text.trim()) continue;
+    for (const at of [it.x, it.x + it.width / 2, it.x + it.width]) t.x.push({ at, from: it.y, to: it.y + it.height });
+    t.y.push({ at: it.baseline, from: it.x, to: it.x + it.width });
+  }
+  return t;
 }
 
 const HANDLES: [Handle, number, number, string][] = [
@@ -172,7 +167,7 @@ function pointIn(e: { clientX: number; clientY: number }, el: HTMLElement, pxPer
 }
 
 export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
-  { t, info, zoom, tool, onTool, onInfo, onError, onNotice, onShortcut, onCurrentPage, onSelection, onMenu, onShowFonts },
+  { t, info, zoom, tool, onTool, onInfo, onError, onNotice, onShortcut, onCurrentPage, onSelection, onMenu, onShowFonts, snap },
   ref,
 ) {
   const id = info.id;
@@ -200,8 +195,8 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
   const undoStart = useRef(true);
   /** Set when an undo or redo may have changed the line being edited. */
   const syncing = useRef(false);
-  const latest = useRef({ onInfo, onError, onNotice, onSelection, onCurrentPage, t, tool, pxPerPt });
-  latest.current = { onInfo, onError, onNotice, onSelection, onCurrentPage, t, tool, pxPerPt };
+  const latest = useRef({ onInfo, onError, onNotice, onSelection, onCurrentPage, t, tool, pxPerPt, snap });
+  latest.current = { onInfo, onError, onNotice, onSelection, onCurrentPage, t, tool, pxPerPt, snap };
 
   // ---- Changes go to the PDF editor one at a time, in order. ----
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -788,9 +783,12 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
     if (p.kind !== 'text') pick(p);
     const canvas = canvases.current[p.page];
     const start = { x: e.clientX, y: e.clientY };
-    const keepAspect = mode.length === 2 && mode !== 'move' && (p.kind === 'stamp' || (p.kind === 'graphic' && !e.shiftKey));
+    const list = itemsRef.current[p.page];
+    const targets = pdfTargets(info.pages[p.page], list, p);
+    const line = p.kind === 'text' ? list?.texts.find((it) => it.key === p.id) : undefined;
+    const baseline = line ? line.baseline - line.y : 0;
     let ghost: string | null = null;
-    const d: Drag = { page: p.page, kind: p.kind, id: p.id, mode, rect, dx: 0, dy: 0, keepAspect, ghost: null, moved: false };
+    const d: Drag = { page: p.page, kind: p.kind, id: p.id, mode, rect, to: rect, guides: [], ghost: null, moved: false };
     const move = (m: MouseEvent) => {
       const px = latest.current.pxPerPt;
       const dx = (m.clientX - start.x) / px;
@@ -810,7 +808,19 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
         }
       }
       d.moved = true;
-      setDrag({ ...d, dx, dy, ghost, keepAspect: mode.length === 2 && mode !== 'move' && (p.kind === 'stamp' || !m.shiftKey), moved: true });
+      const keepAspect = p.kind === 'stamp' || !m.shiftKey;
+      const reach = SNAP_PIXELS / px;
+      const snapped = latest.current.snap && !m.altKey;
+      const moved: Rect = [rect[0] + dx, rect[1] + dy, rect[2], rect[3]];
+      const to =
+        mode === 'move'
+          ? snapped
+            ? snapMove(moved, targets, reach, line ? (y) => [y + baseline] : undefined)
+            : { rect: moved, guides: [] }
+          : snapped
+            ? snapResize(rect, mode, dx, dy, keepAspect, targets, reach)
+            : { rect: resizeRect(rect, mode, dx, dy, keepAspect), guides: [] };
+      setDrag({ ...d, to: to.rect, guides: to.guides, ghost, moved: true });
     };
     const up = () => {
       window.removeEventListener('mousemove', move);
@@ -893,6 +903,11 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
     list.push({ separator: true }, { label: t.undo, disabled: !info.canUndo, onClick: () => undoRedo(false) }, { label: t.redo, disabled: !info.canRedo, onClick: () => undoRedo(true) });
     onMenu(e.clientX, e.clientY, list);
   };
+
+  // Pages that are gone take their canvases with them.
+  useLayoutEffect(() => {
+    canvases.current.length = Math.min(canvases.current.length, info.pages.length);
+  }, [info.pages.length]);
 
   // The page shown most is the current one.
   const reportPage = () => latest.current.onCurrentPage(pageInView().page);
@@ -987,7 +1002,9 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
             >
               <canvas
                 ref={(el) => {
-                  if (canvases.current[i] !== el) drawnAt.current.delete(i);
+                  // (React also calls this around every update, with null first: that is no new canvas.)
+                  if (!el || canvases.current[i] === el) return;
+                  drawnAt.current.delete(i);
                   canvases.current[i] = el;
                 }}
                 className="pointer-events-none absolute inset-0 block h-full w-full"
@@ -1110,6 +1127,7 @@ export const PdfView = forwardRef<PdfViewHandle, PdfViewProps>(function PdfView(
                     </>
                   );
                 })()}
+              {drag?.page === i && <GuideLines guides={drag.guides} pxPerPt={pxPerPt} />}
               {drag?.kind === 'text' && drag.page === i && (
                 <>
                   {drag.ghost && (

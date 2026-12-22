@@ -9,7 +9,10 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { writeHtml, writeText } from '@tauri-apps/plugin-clipboard-manager';
-import { DocState, TableSpot, engine } from './engine';
+import { DocState, FindMark, Mark, PageGuides, TableGuide, TableSpot, engine } from './engine';
+import { ColumnWidths, FindMarks, GuideLines, InsertMark, LengthUnit, ObjectFrame, Pill, STRIP, STRIP_GAP, TableTools, lengthText } from './PageOverlays';
+import { GuideLine, Handle, Rect, SNAP_PIXELS, SnapLine, SnapTargets, addRect, noTargets, resizeRect, snapLine, snapMove, snapResize } from './snap';
+import type { Strings } from './strings';
 
 const POINTS_PER_INCH = 72;
 const CSS_DPI = 96;
@@ -74,6 +77,7 @@ export interface PageViewHandle {
 }
 
 interface PageViewProps {
+  t: Strings;
   doc: DocState;
   zoom: number;
   /** Every change to the document or cursor. */
@@ -86,6 +90,12 @@ interface PageViewProps {
   onContextMenu(x: number, y: number): void;
   /** Read mode: the keyboard moves around and copies, but doesn't change the document. */
   readOnly?: boolean;
+  /** What is dragged sticks to margins, other objects and table borders (Alt lets go of them). */
+  snap: boolean;
+  /** Lengths shown while dragging. */
+  unit: LengthUnit;
+  /** The Find bar's matches, to highlight; null while it is closed. */
+  findMarks: FindMark[] | null;
 }
 
 /** Keys that change nothing, allowed in Read mode. */
@@ -113,27 +123,111 @@ const TABLE_CURSORS: Record<TableSpot['kind'], string> = {
   selectColumn: arrowCursor('M5 1h6v8h4l-7 6.5L1 9h4z', 8, 15),
   selectRow: arrowCursor('M1 5v6h8v4l6.5-7L9 1v4z', 15, 8),
   selectTable: 'move',
+  moveTable: 'move',
+  insertRow: 'pointer',
+  insertColumn: 'pointer',
 };
 
-/** A drag on a table border (resizing) or selection area (selecting rows or columns). */
+/** A drag on a table border (resizing), its move handle, or a selection area (selecting rows or columns). */
 interface TableDrag {
   spot: TableSpot;
   page: number;
   x: number;
   y: number;
+  /** Where the pointer is, and where the drag goes once it has snapped. */
   toX: number;
   toY: number;
+  guides: GuideLine[];
 }
 
-/** Which corner of a picture's frame is being dragged. */
-type Corner = 'nw' | 'ne' | 'sw' | 'se';
-
+/** A selected object being moved or resized. */
 interface ObjectDrag {
-  kind: 'move' | Corner;
+  kind: 'move' | Handle;
+  /** The object as it was. */
+  frame: Mark;
   startX: number;
   startY: number;
-  dx: number;
-  dy: number;
+  /** Where it goes: a page and a rectangle on it. */
+  page: number;
+  rect: Rect;
+  guides: GuideLine[];
+  /** A picture of the object, to drag along. */
+  ghost: string | null;
+  moved: boolean;
+}
+
+/** A press has to move this far (pixels) before it drags an object. */
+const DRAG_START = 3;
+
+const near = (a: number, b: number) => Math.abs(a - b) < 0.6;
+const markRect = (m: Mark): Rect => [m.x, m.y, m.width, m.height];
+const sameMark = (a: Mark | null, b: Mark) =>
+  !!a && a.page === b.page && near(a.x, b.x) && near(a.y, b.y) && near(a.width, b.width) && near(a.height, b.height);
+
+/** The page itself: its edges, margins and middle. */
+function pageTargets(g: PageGuides): SnapTargets {
+  const t = noTargets();
+  addRect(t, [0, 0, g.width, g.height]);
+  addRect(t, [g.body.x, g.body.y, g.body.width, g.body.height]);
+  return t;
+}
+
+/** Everything on a page that a dragged object or table lines up with, but itself. */
+function objectTargets(g: PageGuides, self: Rect | null, selfTable?: TableGuide, middles = true): SnapTargets {
+  const t = pageTargets(g);
+  for (const o of g.objects) {
+    if (self && near(o.x, self[0]) && near(o.y, self[1]) && near(o.width, self[2]) && near(o.height, self[3])) continue;
+    addRect(t, [o.x, o.y, o.width, o.height], middles);
+  }
+  for (const table of g.tables) {
+    if (table === selfTable) continue;
+    for (const at of table.cols) t.x.push({ at, from: table.top, to: table.bottom });
+    for (const at of table.rows) t.y.push({ at, from: table.left, to: table.right });
+  }
+  return t;
+}
+
+/** The table a border belongs to, and which of its borders it is. */
+function borderOf(g: PageGuides | null, spot: TableSpot): { table: TableGuide; line: number } | null {
+  for (const table of g?.tables ?? []) {
+    if (spot.kind === 'column' && near(table.top, spot.y0) && near(table.bottom, spot.y1)) {
+      const line = table.cols.findIndex((c) => near(c, spot.x0));
+      if (line >= 0) return { table, line };
+    }
+    if (spot.kind === 'row' && near(table.left, spot.x0) && near(table.right, spot.x1)) {
+      const line = table.rows.findIndex((r) => near(r, spot.y0));
+      if (line > 0) return { table, line };
+    }
+    if (spot.kind === 'corner' && near(table.right, spot.x0) && near(table.bottom, spot.y0)) return { table, line: table.cols.length - 1 };
+    if (spot.kind === 'moveTable' && near(table.left, spot.x0) && near(table.top, spot.y0)) return { table, line: 0 };
+  }
+  return null;
+}
+
+/**
+ * What a column border snaps to: the margins, the borders of other tables, other objects, and
+ * the places where a column beside it gets as wide as another one.
+ */
+function columnTargets(g: PageGuides, table: TableGuide, line: number, only: boolean): SnapLine[] {
+  const lines = objectTargets(g, null, table, false).x;
+  const across = { from: table.top, to: table.bottom };
+  const [prev, next] = [table.cols[line - 1], table.cols[line + 1]];
+  // The column to the right gives way, unless only the one to the left changes.
+  const shared = next !== undefined && !only;
+  if (prev !== undefined && shared) lines.push({ at: (prev + next) / 2, ...across });
+  table.cols.slice(1).forEach((c, i) => {
+    const width = c - table.cols[i];
+    if (i === line - 1 || i === line) return;
+    if (prev !== undefined) lines.push({ at: prev + width, ...across });
+    if (shared) lines.push({ at: next - width, ...across });
+  });
+  return lines;
+}
+
+/** A row's bottom border snaps to where the row is as tall as another. */
+function rowTargets(table: TableGuide, line: number): SnapLine[] {
+  const heights = table.rows.slice(1).map((r, i) => r - table.rows[i]);
+  return heights.filter((_, i) => i !== line - 1).map((h) => ({ at: table.rows[line - 1] + h, from: table.left, to: table.right }));
 }
 
 /** Where each open document was scrolled to, so switching tabs comes back to the same place. */
@@ -145,7 +239,7 @@ export function forgetScroll(id: number) {
 }
 
 export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageView(
-  { doc, zoom, onState, onError, onShortcut, onCurrentPage, onContextMenu, readOnly },
+  { t, doc, zoom, onState, onError, onShortcut, onCurrentPage, onContextMenu, readOnly, snap, unit, findMarks },
   ref,
 ) {
   const id = doc.id;
@@ -260,6 +354,11 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
     stale.current = new Set(latest.current.pages.map((_, i) => i));
     paintVisible();
   }, [paintVisible]);
+
+  // Pages that are gone take their canvases with them.
+  useLayoutEffect(() => {
+    canvases.current.length = Math.min(canvases.current.length, doc.pages.length);
+  }, [doc.pages.length]);
 
   // Watch which pages are on screen (with a margin, so scrolling finds them drawn).
   useEffect(() => {
@@ -526,6 +625,15 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
     // Leave Alt+F4 and other plain Alt keys to the system.
     if (/^Alt\+F\d+$/.test(combo)) return;
     e.preventDefault();
+    // Arrow keys nudge a selected picture, shape or text box that floats on the page.
+    const nudge = /^(Shift\+)?(Left|Right|Up|Down)$/.exec(combo);
+    if (nudge && latest.current.object && latest.current.objectFloating) {
+      const step = nudge[1] ? 10 : 1;
+      const dx = nudge[2] === 'Left' ? -step : nudge[2] === 'Right' ? step : 0;
+      const dy = nudge[2] === 'Up' ? -step : nudge[2] === 'Down' ? step : 0;
+      run(async () => (await engine.command(id, 'arrange.nudge', { dx, dy })).state);
+      return;
+    }
     run(async () => (await engine.key(id, combo)) ?? null);
   };
 
@@ -563,6 +671,81 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
     const box = e.currentTarget.getBoundingClientRect();
     return { x: (e.clientX - box.left) / pxPerPt, y: (e.clientY - box.top) / pxPerPt };
   };
+
+  const pageEl = useCallback((page: number) => (column.current?.querySelector(`[data-page="${page}"]`) ?? null) as HTMLElement | null, []);
+
+  // What is on each page to line up with, asked for once per page until the document changes.
+  const guideCache = useRef<{ doc: DocState | null; pages: Map<number, Promise<PageGuides | null>> }>({ doc: null, pages: new Map() });
+  const pageGuides = useCallback(
+    (page: number) => {
+      const cache = guideCache.current;
+      if (cache.doc !== latest.current) {
+        cache.doc = latest.current;
+        cache.pages = new Map();
+      }
+      let asked = cache.pages.get(page);
+      if (!asked) {
+        asked = engine.pageGuides(id, page).catch(() => null);
+        cache.pages.set(page, asked);
+      }
+      return asked;
+    },
+    [id],
+  );
+  /** The guides of the pages a drag has been on, ready to use as the pointer moves. */
+  const dragGuides = useRef(new Map<number, PageGuides | null>());
+  const loadDragGuides = useCallback(
+    (page: number) => {
+      const at = dragGuides.current;
+      if (at.has(page)) return;
+      at.set(page, null);
+      void pageGuides(page).then((g) => {
+        if (dragGuides.current === at) at.set(page, g);
+      });
+    },
+    [pageGuides],
+  );
+  const startDragGuides = (page: number) => {
+    dragGuides.current = new Map();
+    loadDragGuides(page);
+  };
+  const reach = SNAP_PIXELS / pxPerPt;
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
+
+  // The table under the pointer shows its tools. They stay while the pointer is on its way to
+  // them (or on them), but coming from the text beside a table doesn't bring them up.
+  const [tools, setTools] = useState<{ page: number; table: TableGuide } | null>(null);
+  const toolsRef = useRef(tools);
+  toolsRef.current = tools;
+  const pointer = useRef<{ page: number; x: number; y: number } | null>(null);
+  const showTools = useCallback(
+    async (page: number) => {
+      const g = await pageGuides(page);
+      const at = pointer.current;
+      if (!at || at.page !== page) {
+        if (!at) setTools(null);
+        return;
+      }
+      const within = (b: TableGuide, l: number, u: number, r: number, d: number) =>
+        at.x >= b.left - l && at.x <= b.right + r && at.y >= b.top - u && at.y <= b.bottom + d;
+      const inside = (g?.tables ?? []).filter((b) => within(b, 1, 1, 1, 1));
+      // Of tables inside tables, the innermost.
+      let table: TableGuide | undefined = inside.sort((a, b) => a.right - a.left - (b.right - b.left))[0];
+      if (!table) {
+        const was = toolsRef.current?.page === page ? toolsRef.current.table : null;
+        const strip = (STRIP_GAP + STRIP + 4) / pxPerPt;
+        table = was ? g?.tables.find((b) => near(b.left, was.left) && near(b.top, was.top) && within(b, 24, 14, strip, strip)) : undefined;
+      }
+      const found = table;
+      setTools((was) => (!found ? null : was?.page === page && was.table === found ? was : { page, table: found }));
+    },
+    [pageGuides, pxPerPt],
+  );
+  // An edit can move the table, or add to it.
+  useEffect(() => {
+    if (toolsRef.current) void showTools(toolsRef.current.page);
+  }, [doc, showTools]);
 
   // Tables: what is under the pointer (a border to drag, a row or column to select).
   const [hoverSpot, setHoverSpot] = useState<{ page: number; spot: TableSpot } | null>(null);
@@ -611,6 +794,11 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
     const { x, y } = pointOnPage(e);
     const hover = hoverRef.current?.page === page ? hoverRef.current.spot : null;
     if (hover && !readOnly) {
+      if (hover.kind === 'insertRow' || hover.kind === 'insertColumn') {
+        setHoverSpot(null);
+        run(async () => (await engine.command(id, 'table.insertAt', { page, x, y })).state, false);
+        return;
+      }
       if (e.detail === 2 && hover.kind === 'column') {
         // Double click on a column border: the column fits its contents.
         setTableDrag(null);
@@ -620,7 +808,8 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
       if (hover.kind === 'selectColumn' || hover.kind === 'selectRow' || hover.kind === 'selectTable') {
         run(async () => (await engine.command(id, 'table.selectAt', { page, x, y })).state, false);
       }
-      setTableDrag({ spot: hover, page, x, y, toX: x, toY: y });
+      startDragGuides(page);
+      setTableDrag({ spot: hover, page, x, y, toX: x, toY: y, guides: [] });
       return;
     }
     if (e.detail === 2) {
@@ -636,8 +825,16 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
       return;
     }
     dragging.current = true;
+    const press = { x: e.clientX, y: e.clientY };
+    const extend = e.shiftKey;
     run(async () => {
-      const next = await engine.click(id, page, x, y, e.shiftKey);
+      const next = await engine.click(id, page, x, y, extend);
+      // The press took hold of a picture, shape or text box: dragging on moves it.
+      const o = next.object;
+      if (o && !extend && !readOnly && dragging.current && o.page === page && x >= o.x - 3 && x <= o.x + o.width + 3 && y >= o.y - 3 && y <= o.y + o.height + 3) {
+        dragging.current = false;
+        beginObjectDrag('move', o, press.x, press.y);
+      }
       // A click on the part of a table row carried onto this page, where the cell's text is on
       // the page before: the cursor goes to that text, so bring it into view.
       if (next.cursor && next.cursor.page !== page) followCursor.current = true;
@@ -649,7 +846,11 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
     const { x, y } = pointOnPage(e);
     if (tableDragRef.current) return;
     if (!dragging.current || (e.buttons & 1) === 0) {
-      if (e.buttons === 0) askSpot(page, x, y);
+      if (e.buttons === 0 && !objectDragRef.current) {
+        pointer.current = { page, x, y };
+        askSpot(page, x, y);
+        if (!readOnly) void showTools(page);
+      }
       return;
     }
     // Drag to select; skip moves while the engine is still busy with the last one.
@@ -661,48 +862,70 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
   // across the selection areas, every row or column on the way is selected.
   useEffect(() => {
     if (!tableDrag) return;
-    const pageEl = column.current?.querySelector(`[data-page="${tableDrag.page}"]`) as HTMLElement | null;
-    const at = (e: MouseEvent) => {
-      const box = pageEl?.getBoundingClientRect();
-      return box ? { x: (e.clientX - box.left) / pxPerPt, y: (e.clientY - box.top) / pxPerPt } : null;
+    const el = pageEl(tableDrag.page);
+    /** The drag with the pointer at `e`, snapped. */
+    const at = (e: MouseEvent): TableDrag | null => {
+      const d = tableDragRef.current;
+      const box = el?.getBoundingClientRect();
+      if (!d || !box) return null;
+      const [toX, toY] = [(e.clientX - box.left) / pxPerPt, (e.clientY - box.top) / pxPerPt];
+      const free = { ...d, toX, toY, guides: [] };
+      const g = dragGuides.current.get(d.page) ?? null;
+      const border = borderOf(g, d.spot);
+      if (!g || !border || !snapRef.current || e.altKey) return free;
+      const { table, line } = border;
+      const [x, y] = [d.spot.x0 + toX - d.x, d.spot.y0 + toY - d.y];
+      if (d.spot.kind === 'column' || d.spot.kind === 'corner') {
+        const lines = d.spot.kind === 'corner' ? objectTargets(g, null, table, false).x : columnTargets(g, table, line, e.shiftKey);
+        const s = snapLine(x, lines, reach);
+        const guides = s.lines.map((l): GuideLine => ({ axis: 'x', at: s.at, from: Math.min(l.from, table.top), to: Math.max(l.to, table.bottom) }));
+        return { ...free, toX: d.x + s.at - d.spot.x0, guides: guides.slice(0, 1).map((q) => ({ ...q, from: Math.min(...guides.map((k) => k.from)), to: Math.max(...guides.map((k) => k.to)) })) };
+      }
+      if (d.spot.kind === 'row') {
+        const s = snapLine(y, rowTargets(table, line), reach);
+        return { ...free, toY: d.y + s.at - d.spot.y0, guides: s.lines.slice(0, 1).map((l) => ({ axis: 'y', ...l, at: s.at })) };
+      }
+      if (d.spot.kind === 'moveTable') {
+        const s = snapMove([x, y, table.right - table.left, table.bottom - table.top], objectTargets(g, null, table), reach);
+        return { ...free, toX: d.x + s.rect[0] - d.spot.x0, toY: d.y + s.rect[1] - d.spot.y0, guides: s.guides };
+      }
+      return free;
     };
     const move = (e: MouseEvent) => {
-      const d = tableDragRef.current;
-      const p = at(e);
-      if (!d || !p) return;
-      setTableDrag({ ...d, toX: p.x, toY: p.y });
+      const d = at(e);
+      if (!d) return;
+      setTableDrag(d);
       if (d.spot.kind.startsWith('select') && d.spot.kind !== 'selectTable' && pending.current === 0) {
-        run(async () => (await engine.command(id, 'table.selectAt', { page: d.page, x: d.x, y: d.y, toX: p.x, toY: p.y })).state, false);
+        run(async () => (await engine.command(id, 'table.selectAt', { page: d.page, x: d.x, y: d.y, toX: d.toX, toY: d.toY })).state, false);
       }
     };
     const up = (e: MouseEvent) => {
-      const d = tableDragRef.current;
+      const d = at(e);
       setTableDrag(null);
-      const p = at(e);
-      if (!d || !p) return;
-      const moved = Math.abs(p.x - d.x) >= 0.5 || Math.abs(p.y - d.y) >= 0.5;
-      if (moved && (d.spot.kind === 'column' || d.spot.kind === 'row' || d.spot.kind === 'corner')) {
-        run(async () =>
-          (
-            await engine.command(id, 'table.resizeDrag', {
-              page: d.page,
-              x: d.x,
-              y: d.y,
-              toX: p.x,
-              toY: p.y,
-              shift: e.shiftKey,
-              ctrl: e.ctrlKey,
-            })
-          ).state,
-        );
-      }
       setHoverSpot(null);
+      if (!d) return;
+      const { page, x, y, toX, toY } = d;
+      const moved = Math.abs(toX - x) >= 0.5 || Math.abs(toY - y) >= 0.5;
+      if (d.spot.kind === 'moveTable') {
+        // A drag moves the table; a click selects it.
+        run(async () => (await engine.command(id, moved ? 'table.moveDrag' : 'table.selectAt', moved ? { page, x, y, toX, toY } : { page, x, y })).state, false);
+      } else if (moved && (d.spot.kind === 'column' || d.spot.kind === 'row' || d.spot.kind === 'corner')) {
+        run(async () => (await engine.command(id, 'table.resizeDrag', { page, x, y, toX, toY, shift: e.shiftKey, ctrl: e.ctrlKey })).state);
+      }
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setTableDrag(null);
     };
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);
+    window.addEventListener('keydown', key, true);
     return () => {
       window.removeEventListener('mousemove', move);
       window.removeEventListener('mouseup', up);
+      window.removeEventListener('keydown', key, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tableDrag !== null, id, pxPerPt, run]);
@@ -720,63 +943,129 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
 
   const cursor = doc.cursor;
 
-  // Dragging a selected picture to move it, or a corner to resize it.
+  // Dragging a selected picture, shape or text box to move it, or one of its handles to resize it.
   const [objectDrag, setObjectDrag] = useState<ObjectDrag | null>(null);
   const objectDragRef = useRef<ObjectDrag | null>(null);
   objectDragRef.current = objectDrag;
 
-  const startObjectDrag = (e: React.MouseEvent, kind: ObjectDrag['kind']) => {
+  const beginObjectDrag = (kind: ObjectDrag['kind'], frame: Mark, startX: number, startY: number) => {
+    startDragGuides(frame.page);
+    setTools(null);
+    setObjectDrag({ kind, frame, startX, startY, page: frame.page, rect: markRect(frame), guides: [], ghost: null, moved: false });
+  };
+
+  const startObjectDrag = (e: React.MouseEvent, kind: ObjectDrag['kind'], frame: Mark, selected: boolean) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     focus();
-    setObjectDrag({ kind, startX: e.clientX, startY: e.clientY, dx: 0, dy: 0 });
+    if (!selected) {
+      // The cursor is in the text box: a press on its border selects the box itself.
+      const box = pageEl(frame.page)?.getBoundingClientRect();
+      if (!box) return;
+      const clamp = (v: number, from: number, size: number) => Math.min(Math.max(v, from), from + size);
+      const x = clamp((e.clientX - box.left) / pxPerPt, frame.x, frame.width);
+      const y = clamp((e.clientY - box.top) / pxPerPt, frame.y, frame.height);
+      run(() => engine.click(id, frame.page, x, y, false), false);
+    }
+    beginObjectDrag(kind, frame, e.clientX, e.clientY);
+  };
+
+  /** What is drawn on the page in `m`, as a picture. */
+  const pictureOf = (m: Mark): string | null => {
+    const canvas = canvases.current[m.page];
+    const width = latest.current.pages[m.page]?.width;
+    if (!canvas || !canvas.width || !width) return null;
+    const k = canvas.width / width;
+    const copy = document.createElement('canvas');
+    copy.width = Math.max(1, Math.round(m.width * k));
+    copy.height = Math.max(1, Math.round(m.height * k));
+    copy.getContext('2d')?.drawImage(canvas, m.x * k, m.y * k, m.width * k, m.height * k, 0, 0, copy.width, copy.height);
+    try {
+      return copy.toDataURL();
+    } catch {
+      return null;
+    }
   };
 
   useEffect(() => {
     if (!objectDrag) return;
-    const move = (e: MouseEvent) => {
+    const kindOf = latest.current.objectKind;
+    const at = (e: MouseEvent): ObjectDrag | null => {
       const d = objectDragRef.current;
-      if (d) setObjectDrag({ ...d, dx: e.clientX - d.startX, dy: e.clientY - d.startY });
+      if (!d) return null;
+      const moved = d.moved || Math.hypot(e.clientX - d.startX, e.clientY - d.startY) >= DRAG_START;
+      if (!moved) return d;
+      // Resizing a text box doesn't stretch its letters, so there is no picture to show.
+      const pictured = d.kind === 'move' || (latest.current.objectKind ?? kindOf) === 'picture';
+      const ghost = d.moved ? d.ghost : pictured ? pictureOf(d.frame) : null;
+      const [dx, dy] = [(e.clientX - d.startX) / pxPerPt, (e.clientY - d.startY) / pxPerPt];
+      const [x, y, w, h] = markRect(d.frame);
+      const snapping = snapRef.current && !e.altKey;
+      if (d.kind !== 'move') {
+        // A picture keeps its proportions; Shift does it for the others (and frees a picture).
+        const keep = d.kind.length === 2 && ((latest.current.objectKind ?? kindOf) === 'picture') !== e.shiftKey;
+        const g = dragGuides.current.get(d.frame.page);
+        const s =
+          snapping && g
+            ? snapResize([x, y, w, h], d.kind, dx, dy, keep, objectTargets(g, [x, y, w, h]), reach)
+            : { rect: resizeRect([x, y, w, h], d.kind, dx, dy, keep), guides: [] };
+        return { ...d, ...s, ghost, moved };
+      }
+      // Over another page, it goes there.
+      const over = document.elementsFromPoint(e.clientX, e.clientY).find((el) => (el as HTMLElement).dataset?.page !== undefined) as HTMLElement | undefined;
+      const page = over ? Number(over.dataset.page) : d.page;
+      const [from, to] = [pageEl(d.frame.page)?.getBoundingClientRect(), pageEl(page)?.getBoundingClientRect()];
+      if (!from || !to) return null;
+      loadDragGuides(page);
+      const rect: Rect = [x + dx + (from.left - to.left) / pxPerPt, y + dy + (from.top - to.top) / pxPerPt, w, h];
+      const g = dragGuides.current.get(page);
+      const s = snapping && g ? snapMove(rect, objectTargets(g, page === d.frame.page ? [x, y, w, h] : null), reach) : { rect, guides: [] };
+      return { ...d, ...s, page, ghost, moved };
+    };
+    const move = (e: MouseEvent) => {
+      // The button went up where the page couldn't see it.
+      if ((e.buttons & 1) === 0) return setObjectDrag(null);
+      const d = at(e);
+      if (d) setObjectDrag(d);
     };
     const up = (e: MouseEvent) => {
-      const d = objectDragRef.current;
+      const d = at(e);
       setObjectDrag(null);
-      const o = latest.current.object;
-      if (!d || !o) return;
-      const dx = (e.clientX - d.startX) / pxPerPt;
-      const dy = (e.clientY - d.startY) / pxPerPt;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      if (d.kind === 'move') {
-        // Dropped on another page: it moves there.
-        let page = o.page;
-        let x = o.x + dx;
-        let y = o.y + dy;
-        const target = document.elementsFromPoint(e.clientX, e.clientY).find((el) => (el as HTMLElement).dataset?.page !== undefined) as HTMLElement | undefined;
-        if (target && Number(target.dataset.page) !== o.page) {
-          const r = target.getBoundingClientRect();
-          page = Number(target.dataset.page);
-          const grabX = (d.startX - (column.current?.querySelector(`[data-page="${o.page}"]`)?.getBoundingClientRect().left ?? 0)) / pxPerPt - o.x;
-          const grabY = (d.startY - (column.current?.querySelector(`[data-page="${o.page}"]`)?.getBoundingClientRect().top ?? 0)) / pxPerPt - o.y;
-          x = (e.clientX - r.left) / pxPerPt - grabX;
-          y = (e.clientY - r.top) / pxPerPt - grabY;
-        }
-        run(async () => (await engine.command(id, 'arrange.bounds', { page, x, y })).state);
-      } else {
-        const { width, height } = resized(o.width, o.height, d.kind, dx, dy);
-        run(async () => (await engine.command(id, 'arrange.bounds', { width, height })).state);
-      }
+      if (!d || !d.moved) return;
+      const [x, y, width, height] = d.rect;
+      run(async () => {
+        const o = latest.current;
+        if (!sameMark(o.object, d.frame)) return null;
+        const params: Record<string, number> = d.kind === 'move' ? { page: d.page, x, y } : { width, height };
+        // Resized from its left or top, a floating object's opposite side stays where it is.
+        if (d.kind !== 'move' && o.objectFloating && /[nw]/.test(d.kind)) Object.assign(params, { page: d.page, x, y });
+        return (await engine.command(id, 'arrange.bounds', params)).state;
+      }, false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setObjectDrag(null);
     };
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);
+    window.addEventListener('keydown', key, true);
     return () => {
       window.removeEventListener('mousemove', move);
       window.removeEventListener('mouseup', up);
+      window.removeEventListener('keydown', key, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [objectDrag !== null, id, pxPerPt, run]);
 
-  const object = doc.object;
+  /** The frame to draw: the selected object's, or the text box's the cursor is typing in. */
+  const framed = doc.object ?? doc.textBox;
+  /** The selection is a found match: its highlight shows it. */
+  const foundSelected = findMarks?.some((m) => m.current) ?? false;
+  /** What a dragged table border or handle does to its table, for drawing it. */
+  const dragBorder = tableDrag ? borderOf(dragGuides.current.get(tableDrag.page) ?? null, tableDrag.spot) : null;
 
   // The page in the top third of the window is the current one, for the status bar.
   const reportPage = useCallback(() => {
@@ -837,7 +1126,11 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
             }}
             onMouseDown={(e) => onPageMouseDown(e, i)}
             onMouseMove={(e) => onPageMouseMove(e, i)}
-            onMouseLeave={() => setHoverSpot(null)}
+            onMouseLeave={() => {
+              pointer.current = null;
+              setHoverSpot(null);
+              setTools(null);
+            }}
             onContextMenu={(e) => {
               e.preventDefault();
               // Wait for the click to reach the engine, so the menu sees the new cursor.
@@ -848,19 +1141,23 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
             <canvas
               ref={(el) => {
                 // A new canvas is blank: it needs the whole page.
-                if (canvases.current[i] !== el) drawn.current.delete(i);
+                // (React also calls this around every update, with null first: that is no new canvas.)
+                if (!el || canvases.current[i] === el) return;
+                drawn.current.delete(i);
                 canvases.current[i] = el;
               }}
               className="pointer-events-none block h-full w-full"
             />
+            {findMarks && <FindMarks marks={findMarks.filter((m) => m.page === i)} pxPerPt={pxPerPt} />}
             {doc.selection
               .filter((r) => r.page === i)
               .map((r, j) => (
                 <div
                   key={flash > 0 ? `f${flash}-${j}` : j}
                   data-sel-mark=""
-                  className={`pointer-events-none absolute bg-[#6C9FCB]/35 ${flash > 0 ? 'lithora-flash' : ''}`}
-                  style={{ left: r.x * pxPerPt, top: r.y * pxPerPt, width: r.width * pxPerPt, height: r.height * pxPerPt }}
+                  className={`pointer-events-none absolute ${foundSelected ? '' : 'bg-[#6C9FCB]/35'} ${flash > 0 ? 'lithora-flash' : ''}`}
+                  // A found match comes into view with some of the text around it.
+                  style={{ left: r.x * pxPerPt, top: r.y * pxPerPt, width: r.width * pxPerPt, height: r.height * pxPerPt, scrollMargin: findMarks ? 96 : undefined }}
                 />
               ))}
             {tableDrag?.page === i && (tableDrag.spot.kind === 'column' || tableDrag.spot.kind === 'row') && (
@@ -874,13 +1171,72 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
                 }
               />
             )}
-            {object?.page === i && (
-              <ObjectFrame
-                o={object}
+            {tableDrag?.page === i && dragBorder && (
+              <>
+                {tableDrag.spot.kind === 'column' && (
+                  <ColumnWidths table={dragBorder.table} line={dragBorder.line} at={tableDrag.spot.x0 + tableDrag.toX - tableDrag.x} pxPerPt={pxPerPt} unit={unit} t={t} />
+                )}
+                {tableDrag.spot.kind === 'row' && (
+                  <Pill x={dragBorder.table.left * pxPerPt - 32} y={(tableDrag.spot.y0 + tableDrag.toY - tableDrag.y) * pxPerPt - 8} strong={tableDrag.guides.length > 0}>
+                    {tableDrag.guides.length > 0 ? '= ' : ''}
+                    {lengthText(Math.max(0, tableDrag.spot.y0 + tableDrag.toY - tableDrag.y - dragBorder.table.rows[dragBorder.line - 1]), unit, t)}
+                  </Pill>
+                )}
+                {(tableDrag.spot.kind === 'corner' || tableDrag.spot.kind === 'moveTable') && (
+                  // Where the table goes, or how big it gets.
+                  <div
+                    className="pointer-events-none absolute z-10 border border-dashed border-[#376FA3] bg-[#6C9FCB]/10"
+                    style={(() => {
+                      const { left, top, right, bottom } = dragBorder.table;
+                      const [dx, dy] = [tableDrag.toX - tableDrag.x, tableDrag.toY - tableDrag.y];
+                      const by = tableDrag.spot.kind === 'corner' ? [0, 0, dx, dy] : [dx, dy, 0, 0];
+                      return {
+                        left: (left + by[0]) * pxPerPt,
+                        top: (top + by[1]) * pxPerPt,
+                        width: Math.max(8, (right - left + by[2]) * pxPerPt),
+                        height: Math.max(8, (bottom - top + by[3]) * pxPerPt),
+                      };
+                    })()}
+                  />
+                )}
+                <GuideLines guides={tableDrag.guides} pxPerPt={pxPerPt} />
+              </>
+            )}
+            {tools?.page === i && !tableDrag && !objectDrag && !readOnly && (
+              <TableTools
+                table={tools.table}
                 pxPerPt={pxPerPt}
-                drag={objectDrag}
-                onStart={startObjectDrag}
+                t={t}
+                onAdd={([x, y]) => {
+                  focus();
+                  run(async () => (await engine.command(id, 'table.insertAt', { page: i, x, y })).state, false);
+                }}
               />
+            )}
+            {hoverSpot?.page === i && !tableDrag && !objectDrag && !readOnly && (hoverSpot.spot.kind === 'insertRow' || hoverSpot.spot.kind === 'insertColumn') && (
+              <InsertMark spot={hoverSpot.spot} pxPerPt={pxPerPt} />
+            )}
+            {framed && !readOnly && (objectDrag ? objectDrag.page : framed.page) === i && (
+              <ObjectFrame
+                rect={objectDrag ? objectDrag.rect : markRect(framed)}
+                pxPerPt={pxPerPt}
+                textBox={!doc.object || doc.objectKind === 'textBox'}
+                corners={doc.objectKind === 'picture'}
+                editing={!doc.object && !objectDrag}
+                ghost={objectDrag?.ghost}
+                dragging={objectDrag?.moved ?? false}
+                onStart={(e, kind) => startObjectDrag(e, kind, framed, doc.object !== null)}
+              />
+            )}
+            {objectDrag?.page === i && objectDrag.moved && (
+              <>
+                <GuideLines guides={objectDrag.guides} pxPerPt={pxPerPt} />
+                {objectDrag.kind !== 'move' && (
+                  <Pill x={(objectDrag.rect[0] + objectDrag.rect[2] / 2) * pxPerPt} y={(objectDrag.rect[1] + objectDrag.rect[3]) * pxPerPt + 10}>
+                    {lengthText(objectDrag.rect[2], unit, t)} × {lengthText(objectDrag.rect[3], unit, t)}
+                  </Pill>
+                )}
+              </>
             )}
             {cursor?.page === i && (
               <div
@@ -918,59 +1274,3 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
     </div>
   );
 });
-
-/** A picture's new size when a corner is dragged by (dx, dy) points, keeping its proportions. */
-function resized(w: number, h: number, corner: Corner, dx: number, dy: number) {
-  const sx = corner === 'ne' || corner === 'se' ? dx : -dx;
-  const sy = corner === 'sw' || corner === 'se' ? dy : -dy;
-  // Follow whichever way the pointer moved most, keeping the aspect ratio.
-  const k = Math.abs(sx / w) > Math.abs(sy / h) ? (w + sx) / w : (h + sy) / h;
-  const scale = Math.max(k, 8 / Math.min(w, h));
-  return { width: Math.round(w * scale * 10) / 10, height: Math.round(h * scale * 10) / 10 };
-}
-
-/** The frame and corner handles around a selected picture, and its outline while dragged. */
-function ObjectFrame({
-  o,
-  pxPerPt,
-  drag,
-  onStart,
-}: {
-  o: { x: number; y: number; width: number; height: number };
-  pxPerPt: number;
-  drag: ObjectDrag | null;
-  onStart(e: React.MouseEvent, kind: ObjectDrag['kind']): void;
-}) {
-  let { x, y, width, height } = o;
-  if (drag) {
-    if (drag.kind === 'move') {
-      x += drag.dx / pxPerPt;
-      y += drag.dy / pxPerPt;
-    } else {
-      const r = resized(width, height, drag.kind, drag.dx / pxPerPt, drag.dy / pxPerPt);
-      if (drag.kind === 'nw' || drag.kind === 'sw') x += width - r.width;
-      if (drag.kind === 'nw' || drag.kind === 'ne') y += height - r.height;
-      width = r.width;
-      height = r.height;
-    }
-  }
-  const handle = (corner: Corner, style: React.CSSProperties) => (
-    <div
-      onMouseDown={(e) => onStart(e, corner)}
-      className="absolute h-2.5 w-2.5 rounded-full border border-white bg-[#376FA3] shadow"
-      style={{ ...style, cursor: corner === 'nw' || corner === 'se' ? 'nwse-resize' : 'nesw-resize' }}
-    />
-  );
-  return (
-    <div
-      className="absolute z-10 cursor-move border border-[#376FA3] outline outline-1 outline-white/70"
-      style={{ left: x * pxPerPt, top: y * pxPerPt, width: width * pxPerPt, height: height * pxPerPt, background: drag ? 'rgba(108,159,203,0.12)' : undefined }}
-      onMouseDown={(e) => onStart(e, 'move')}
-    >
-      {handle('nw', { left: -5, top: -5 })}
-      {handle('ne', { right: -5, top: -5 })}
-      {handle('sw', { left: -5, bottom: -5 })}
-      {handle('se', { right: -5, bottom: -5 })}
-    </div>
-  );
-}
