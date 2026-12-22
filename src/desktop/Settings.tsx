@@ -79,6 +79,24 @@ interface MenuProps {
   labelClass?: string;
 }
 
+/** The sun or moon in the title bar: from dark to light and back, in one click. */
+export function ThemeButton({ t }: { t: Strings }) {
+  const { dark } = useTheme();
+  const Icon = dark ? Sun : Moon;
+  const label = dark ? t.toLight : t.toDark;
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={() => setTheme(dark ? 'light' : 'dark')}
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-slate-100"
+    >
+      <Icon className="h-4 w-4 text-brand" />
+    </button>
+  );
+}
+
 export function SettingsMenu({ t, autosave, onAutosave, updateCheck, onUpdateCheck, snap, onSnap, labelClass }: MenuProps) {
   const [open, setOpen] = useState(false);
   const theme = useTheme();

@@ -26,7 +26,7 @@ import { FindBar, FindQuery } from './FindBar';
 import { storeSnap, storedSnap } from './snap';
 import { HistoryState, PanelKind, SidePanel } from './SidePanel';
 import { OWN_TITLE_BAR, WindowControls } from './WindowControls';
-import { SettingsMenu, autosaveLabel, storeAutosave, storeUpdateCheck, storedAutosave, storedUpdateCheck } from './Settings';
+import { SettingsMenu, ThemeButton, autosaveLabel, storeAutosave, storeUpdateCheck, storedAutosave, storedUpdateCheck } from './Settings';
 import { SignatureDialog } from './SignatureDialog';
 import type { MoreAction, Zoom } from './RibbonMore';
 import { NavPane } from './NavPane';
@@ -1217,6 +1217,7 @@ export const DesktopApp: React.FC = () => {
           {(active ?? activePdf)?.name}
         </span>
         <div data-tauri-drag-region className="ml-auto flex items-center gap-1.5">
+          <ThemeButton t={t} />
           <button
             type="button"
             disabled={!active}

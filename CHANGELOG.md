@@ -6,6 +6,7 @@ and in Lithora's update prompt.
 ## 0.8.0
 
 **Dark mode**
+- The sun or moon at the top of the window switches between light and dark.
 - Settings > Appearance: Light, Dark, or Auto, which follows your computer. It covers the
   ribbon, menus, panels, dialogs and PDF tools, and changes at once in every Lithora window.
 - Pages stay white, as they will print. "Dark pages too" shows documents and PDFs as light text
