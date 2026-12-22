@@ -98,6 +98,7 @@ installs and restarts the app. See what changed in each version in [CHANGELOG.md
 - A Recent files list, and the window remembers its size and place.
 
 **Languages**
+- Light and dark mode, or whichever your computer uses, with dark pages if you want them.
 - The interface is available in English, Russian (Русский) and Armenian (Հայերեն).
 
 <p align="center">

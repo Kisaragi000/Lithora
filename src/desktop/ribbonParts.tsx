@@ -17,7 +17,7 @@ export function MenuRow({ children, onClick, active }: { children: React.ReactNo
     <button
       type="button"
       onClick={onClick}
-      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] hover:bg-slate-100 ${active ? 'bg-[#376FA3]/15 text-[#083B69]' : 'text-slate-700'}`}
+      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] hover:bg-slate-100 ${active ? 'bg-brand/15 text-ink' : 'text-slate-700'}`}
     >
       {children}
     </button>
@@ -51,7 +51,7 @@ export function Btn({
       onClick={onClick}
       className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-[13px] transition-colors disabled:pointer-events-none disabled:opacity-35 ${
         wide ? 'px-2.5' : 'w-8'
-      } ${active ? 'bg-[#376FA3]/15 text-[#083B69] ring-1 ring-[#376FA3]/40' : 'text-slate-700 hover:bg-[#6C9FCB]/15 hover:text-[#083B69]'}`}
+      } ${active ? 'bg-brand/15 text-ink ring-1 ring-brand/40' : 'text-slate-700 hover:bg-[#6C9FCB]/15 hover:text-ink'}`}
     >
       {children}
     </button>
@@ -118,7 +118,7 @@ export function FloatingPanel({
   return createPortal(
     <div
       ref={panel}
-      className={`fixed z-[100] overflow-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-2 shadow-xl ${className}`}
+      className={`fixed z-[100] overflow-auto overscroll-contain rounded-lg border border-slate-200 bg-surface p-2 shadow-xl ${className}`}
       style={{ left: pos.left, top: pos.top, maxHeight: pos.maxHeight }}
       // React passes events from a portal up to the component that opened it: keep the wheel
       // from reaching the ribbon row's own wheel handler.
@@ -164,8 +164,8 @@ export function Popover({
         disabled={disabled}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => setOpen((o) => !o)}
-        className={`inline-flex h-8 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-[13px] text-slate-700 hover:bg-[#6C9FCB]/15 hover:text-[#083B69] disabled:pointer-events-none disabled:opacity-35 ${
-          open ? 'bg-[#6C9FCB]/15 text-[#083B69]' : ''
+        className={`inline-flex h-8 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-[13px] text-slate-700 hover:bg-[#6C9FCB]/15 hover:text-ink disabled:pointer-events-none disabled:opacity-35 ${
+          open ? 'bg-[#6C9FCB]/15 text-ink' : ''
         }`}
       >
         {label}

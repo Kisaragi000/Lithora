@@ -260,7 +260,7 @@ export function SignatureDialog({
       }
     >
       <p className="mb-2 text-slate-600">{t.signatureDraw}</p>
-      <div className="relative rounded-lg border border-slate-300 bg-white">
+      <div className="paper relative rounded-lg border border-slate-300 bg-surface">
         <canvas
           ref={canvas}
           width={PAD_W * SCALE}
@@ -299,14 +299,14 @@ export function SignatureDialog({
           <Eraser className="h-4 w-4" /> {t.signatureClear}
         </SecondaryButton>
       </div>
-      <p className="mt-3 rounded-md bg-[#FBF8F0] px-2.5 py-2 text-[12px] leading-snug text-slate-600">{t.signatureNotice}</p>
+      <p className="mt-3 rounded-md bg-ivory px-2.5 py-2 text-[12px] leading-snug text-slate-600">{t.signatureNotice}</p>
       <h3 className="mb-1.5 mt-4 font-medium text-slate-800">{t.signatureSaved}</h3>
       {saved.length === 0 ? (
         <p className="text-slate-500">{t.signatureNone}</p>
       ) : (
         <div className="grid grid-cols-3 gap-2">
           {saved.map((sig) => (
-            <div key={sig.id} className="group relative rounded-md border border-slate-200 bg-white p-1.5 hover:border-[#6C9FCB]">
+            <div key={sig.id} className="paper group relative rounded-md border border-slate-200 bg-surface p-1.5 hover:border-[#6C9FCB]">
               <button type="button" title={t.signatureInsert} onClick={() => insertSaved(sig)} className="block h-16 w-full">
                 <img src={`data:image/png;base64,${sig.data}`} alt={t.signature} className="mx-auto h-full object-contain" />
               </button>
@@ -315,7 +315,7 @@ export function SignatureDialog({
                 title={t.signatureDelete}
                 aria-label={t.signatureDelete}
                 onClick={() => void engine.deleteSignature(sig.id).then(reload)}
-                className="absolute right-1 top-1 hidden rounded bg-white/90 p-1 text-slate-500 hover:text-red-700 group-hover:block"
+                className="absolute right-1 top-1 hidden rounded bg-surface/90 p-1 text-slate-500 hover:text-red-700 group-hover:block"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>

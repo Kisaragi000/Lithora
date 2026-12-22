@@ -1199,16 +1199,16 @@ export const DesktopApp: React.FC = () => {
   const zoomPercent = Math.round(zoom * 100);
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#E9EEF5] font-sans text-slate-800">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-desk font-sans text-slate-800">
       {/* Header */}
       {/* On Windows this is also the window's title bar: drag it to move the window, double-click to maximize. */}
       <header
         data-tauri-drag-region
-        className={`flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 bg-white pl-4 select-none ${OWN_TITLE_BAR ? '' : 'pr-4'}`}
+        className={`flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 bg-surface pl-4 select-none ${OWN_TITLE_BAR ? '' : 'pr-4'}`}
       >
         <div data-tauri-drag-region className="flex items-center gap-2">
           <LithoraLogo className="h-6 w-6" />
-          <span className="text-[16px] tracking-tight text-[#083B69]" style={{ fontFamily: "'Sora', sans-serif", fontWeight: 600 }}>
+          <span className="text-[16px] tracking-tight text-ink" style={{ fontFamily: "'Sora', sans-serif", fontWeight: 600 }}>
             Lithora
           </span>
         </div>
@@ -1223,10 +1223,10 @@ export const DesktopApp: React.FC = () => {
             title={`${t.history} (Ctrl+Alt+H)`}
             onClick={() => setPanel((p) => (p === 'history' ? null : 'history'))}
             className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium hover:bg-slate-100 disabled:opacity-40 ${
-              panel === 'history' ? 'bg-[#376FA3]/15 text-[#083B69]' : 'text-slate-700'
+              panel === 'history' ? 'bg-brand/15 text-ink' : 'text-slate-700'
             }`}
           >
-            <History className="h-4 w-4 text-[#376FA3]" /> <span className={HEADER_LABEL[lang]}>{t.history}</span>
+            <History className="h-4 w-4 text-brand" /> <span className={HEADER_LABEL[lang]}>{t.history}</span>
           </button>
           <SettingsMenu t={t} autosave={autosave} onAutosave={setAutosave} updateCheck={updateCheck} onUpdateCheck={setUpdateCheck} snap={snap} onSnap={setSnap} labelClass={HEADER_LABEL[lang]} />
           <button
@@ -1236,10 +1236,10 @@ export const DesktopApp: React.FC = () => {
             onMouseDown={() => (spellingMenuOpen.current = menu !== null)}
             onClick={openSpellingMenu}
             className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium hover:bg-slate-100 disabled:opacity-40 ${
-              panel === 'proofread' ? 'bg-[#376FA3]/15 text-[#083B69]' : 'text-slate-700'
+              panel === 'proofread' ? 'bg-brand/15 text-ink' : 'text-slate-700'
             }`}
           >
-            <SpellCheck className="h-4 w-4 text-[#376FA3]" /> <span className={HEADER_LABEL[lang]}>{t.spelling}</span>
+            <SpellCheck className="h-4 w-4 text-brand" /> <span className={HEADER_LABEL[lang]}>{t.spelling}</span>
             <ChevronDown className="h-3 w-3 opacity-60" />
           </button>
           <span className="mx-1 h-5 w-px bg-slate-200" />
@@ -1248,13 +1248,13 @@ export const DesktopApp: React.FC = () => {
             onClick={() => void openFiles()}
             className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-100"
           >
-            <FolderOpen className="h-4 w-4 text-[#376FA3]" /> {t.open}
+            <FolderOpen className="h-4 w-4 text-brand" /> {t.open}
           </button>
           <button
             type="button"
             disabled={!active && !activePdf}
             onClick={() => (active ? void save(active) : activePdf && void savePdf(activePdf, false))}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#083B69] px-3 text-[13px] font-medium text-white hover:bg-[#0B4A84] disabled:opacity-40"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-action px-3 text-[13px] font-medium text-white hover:bg-action-hover disabled:opacity-40"
           >
             <Save className="h-4 w-4" /> {t.save}
           </button>
@@ -1276,7 +1276,7 @@ export const DesktopApp: React.FC = () => {
                 title={name}
                 onClick={() => setLang(code)}
                 className={`rounded px-2 py-1 text-xs font-medium ${
-                  lang === code ? 'bg-white text-[#083B69] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  lang === code ? 'bg-surface text-ink shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {label}
@@ -1289,20 +1289,20 @@ export const DesktopApp: React.FC = () => {
 
       {/* Tabs */}
       {readMode ? (
-        <div className="flex h-9 shrink-0 items-center gap-3 border-b border-slate-200 bg-[#FBF8F0] px-4 text-[13px] select-none">
-          <BookOpen className="h-4 w-4 text-[#376FA3]" />
-          <span className="font-medium text-[#083B69]">{t.readMode}</span>
+        <div className="flex h-9 shrink-0 items-center gap-3 border-b border-slate-200 bg-ivory px-4 text-[13px] select-none">
+          <BookOpen className="h-4 w-4 text-brand" />
+          <span className="font-medium text-ink">{t.readMode}</span>
           <span className="text-slate-500">{t.readModeHint}</span>
           <button
             type="button"
             onClick={() => setReadMode(false)}
-            className="ml-auto rounded-md border border-slate-300 bg-white px-3 py-1 text-[12px] font-medium text-slate-700 hover:bg-slate-50"
+            className="ml-auto rounded-md border border-slate-300 bg-surface px-3 py-1 text-[12px] font-medium text-slate-700 hover:bg-slate-50"
           >
             {t.exitReadMode}
           </button>
         </div>
       ) : (
-      <div ref={tabBar} className="lithora-slim-scroll flex h-9 shrink-0 items-end gap-1 overflow-x-auto border-b border-slate-200 bg-[#EEF1F6] px-2 select-none">
+      <div ref={tabBar} className="lithora-slim-scroll flex h-9 shrink-0 items-end gap-1 overflow-x-auto border-b border-slate-200 bg-tabs px-2 select-none">
         {tabs.map((tab) => (
           <div
             key={tab.id}
@@ -1338,12 +1338,12 @@ export const DesktopApp: React.FC = () => {
               el.addEventListener('pointercancel', up);
             }}
             className={`group flex h-8 max-w-[220px] shrink-0 cursor-default items-center gap-2 rounded-t-md border-x border-t px-3 text-[13px] ${
-              tab.id === activeId ? 'border-slate-200 bg-white text-[#083B69]' : 'border-transparent text-slate-600 hover:bg-white/60'
+              tab.id === activeId ? 'border-slate-200 bg-surface text-ink' : 'border-transparent text-slate-600 hover:bg-surface/60'
             }`}
             onClick={() => setActiveId(tab.id)}
             title={tab.path ?? tab.name}
           >
-            {tab.info ? <FileType2 className="h-3.5 w-3.5 shrink-0 text-[#B4463C]" /> : <FileText className="h-3.5 w-3.5 shrink-0 text-[#376FA3]" />}
+            {tab.info ? <FileType2 className="h-3.5 w-3.5 shrink-0 text-pdf" /> : <FileText className="h-3.5 w-3.5 shrink-0 text-brand" />}
             <span className="truncate">{tab.name}</span>
             {tab.dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#376FA3]" title={t.unsaved} />}
             <button
@@ -1366,7 +1366,7 @@ export const DesktopApp: React.FC = () => {
           title={t.newTab}
           aria-label={t.newTab}
           onClick={() => void newDocument()}
-          className="mb-1 rounded p-1 text-slate-500 hover:bg-white hover:text-[#083B69]"
+          className="mb-1 rounded p-1 text-slate-500 hover:bg-surface hover:text-ink"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -1435,7 +1435,7 @@ export const DesktopApp: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDialog({ kind: 'pdfFonts' })}
-                className="shrink-0 rounded-md border border-amber-300 bg-white px-3 py-1 text-[12px] font-medium text-amber-900 hover:bg-amber-100"
+                className="shrink-0 rounded-md border border-amber-300 bg-surface px-3 py-1 text-[12px] font-medium text-amber-900 hover:bg-amber-100"
               >
                 {t.pdfShowFonts}
               </button>
@@ -1513,14 +1513,14 @@ export const DesktopApp: React.FC = () => {
             <button
               type="button"
               onClick={() => void openFiles()}
-              className="rounded-md bg-[#083B69] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#0B4A84]"
+              className="rounded-md bg-action px-4 py-2 text-[13px] font-medium text-white hover:bg-action-hover"
             >
               {t.open}
             </button>
             <button
               type="button"
               onClick={() => void newDocument()}
-              className="rounded-md border border-slate-300 bg-white px-4 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-md border border-slate-300 bg-surface px-4 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50"
             >
               {t.newDocument}
             </button>
@@ -1529,13 +1529,13 @@ export const DesktopApp: React.FC = () => {
       )}
 
       {/* Status bar */}
-      <footer className="flex h-7 shrink-0 items-center gap-4 border-t border-slate-200 bg-white px-4 text-[12px] text-slate-600 select-none">
+      <footer className="flex h-7 shrink-0 items-center gap-4 border-t border-slate-200 bg-surface px-4 text-[12px] text-slate-600 select-none">
         {activePdf && (
           <>
             <span>
               {t.page} {Math.min(currentPage + 1, activePdf.pages.length)} {t.of} {activePdf.pages.length}
             </span>
-            <span className={activePdf.dirty ? 'text-[#376FA3]' : 'text-emerald-700'}>{activePdf.dirty ? t.unsaved : t.saved}</span>
+            <span className={activePdf.dirty ? 'text-brand' : 'text-emerald-700'}>{activePdf.dirty ? t.unsaved : t.saved}</span>
             <span className="text-slate-400">{pdfTool === 'text' ? t.pdfAddTextHint : t.pdfEditHint}</span>
           </>
         )}
@@ -1553,7 +1553,7 @@ export const DesktopApp: React.FC = () => {
                     : t.wordsShort.replace('{n}', words.total.toLocaleString())}
               </button>
             )}
-            <span className={active.dirty ? 'text-[#376FA3]' : 'text-emerald-700'}>{active.dirty ? t.unsaved : t.saved}</span>
+            <span className={active.dirty ? 'text-brand' : 'text-emerald-700'}>{active.dirty ? t.unsaved : t.saved}</span>
             {active.trackChanges && <span className="rounded bg-red-50 px-1.5 text-red-700">{t.trackChanges}</span>}
           </>
         )}
@@ -1569,7 +1569,7 @@ export const DesktopApp: React.FC = () => {
             step={10}
             value={zoomPercent}
             onChange={(e) => setZoom(Number(e.target.value) / 100)}
-            className="w-28 accent-[#376FA3]"
+            className="w-28 accent-brand"
           />
           <button type="button" title={t.zoom} onClick={() => setZoom((z) => Math.min(3, Math.round((z + 0.1) * 10) / 10))} className="rounded p-0.5 hover:bg-slate-100">
             <Plus className="h-3.5 w-3.5" />
@@ -1584,7 +1584,7 @@ export const DesktopApp: React.FC = () => {
         <div
           role="status"
           className={`fixed bottom-10 right-4 z-50 max-w-md rounded-lg border px-4 py-2.5 text-[13px] shadow-lg ${
-            notice.error ? 'border-red-200 bg-red-50 text-red-800' : 'border-slate-200 bg-white text-slate-700'
+            notice.error ? 'border-red-200 bg-red-50 text-red-800' : 'border-slate-200 bg-surface text-slate-700'
           }`}
         >
           {notice.text}
@@ -1594,13 +1594,13 @@ export const DesktopApp: React.FC = () => {
       {tabDrag && (
         <div
           className={`pointer-events-none fixed z-50 flex max-w-[260px] items-center gap-2 rounded-md border px-3 py-1.5 text-[13px] shadow-lg ${
-            tabDrag.out ? 'border-[#376FA3] bg-white text-[#083B69]' : 'border-slate-200 bg-white/90 text-slate-600'
+            tabDrag.out ? 'border-brand bg-surface text-ink' : 'border-slate-200 bg-surface/90 text-slate-600'
           }`}
           style={{ left: tabDrag.x + 12, top: tabDrag.y + 12 }}
         >
-          <FileText className="h-3.5 w-3.5 shrink-0 text-[#376FA3]" />
+          <FileText className="h-3.5 w-3.5 shrink-0 text-brand" />
           <span className="truncate">{tabDrag.name}</span>
-          {tabDrag.out && <span className="shrink-0 text-[11px] text-[#376FA3]">{t.tearOffHint}</span>}
+          {tabDrag.out && <span className="shrink-0 text-[11px] text-brand">{t.tearOffHint}</span>}
         </div>
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}

@@ -11,8 +11,8 @@ import type { Strings } from './strings';
 import { Modal, PrimaryButton, SecondaryButton } from './Dialogs';
 import { TEXT_COLORS } from './ribbonParts';
 
-const field = 'h-8 rounded-md border border-slate-300 bg-white px-2 text-[13px] focus:border-[#376FA3] focus:outline-none';
-const check = 'accent-[#376FA3]';
+const field = 'h-8 rounded-md border border-slate-300 bg-surface px-2 text-[13px] focus:border-brand focus:outline-none';
+const check = 'accent-brand';
 
 /** A list of commands to run in order, each with its settings. */
 export type Commands = [string, Record<string, unknown>?][];
@@ -35,7 +35,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-[#376FA3]">{title}</legend>
+      <legend className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-brand">{title}</legend>
       {children}
     </fieldset>
   );
@@ -230,7 +230,7 @@ export function FontDialog({
                   type="button"
                   title={c === 'auto' ? t.automatic : `#${c}`}
                   onClick={() => setColor(c)}
-                  className={`h-4 w-4 rounded-sm border ${color === c ? 'border-[#083B69] ring-2 ring-[#6C9FCB]' : 'border-slate-300'}`}
+                  className={`h-4 w-4 rounded-sm border ${color === c ? 'border-ink ring-2 ring-[#6C9FCB]' : 'border-slate-300'}`}
                   style={{ background: c === 'auto' ? 'linear-gradient(135deg,#000 50%,#fff 50%)' : `#${c}` }}
                 />
               ))}
@@ -267,7 +267,7 @@ export function FontDialog({
             </Row>
           </div>
         </Section>
-        <div className="flex h-20 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white px-3">
+        <div className="paper flex h-20 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-surface px-3">
           <span style={previewStyle} className="truncate">
             {font || 'Lithora'} · Հայերեն · Русский
           </span>
@@ -597,8 +597,8 @@ export function PageSetupDialog({
               </select>
             </Row>
           </div>
-          <div className="flex w-36 shrink-0 items-center justify-center rounded-md bg-[#F3F5F9]">
-            <div className="relative border border-slate-400 bg-white shadow-sm" style={{ width: pw * scale, height: ph * scale }}>
+          <div className="flex w-36 shrink-0 items-center justify-center rounded-md bg-bar">
+            <div className="paper relative border border-slate-400 bg-surface shadow-sm" style={{ width: pw * scale, height: ph * scale }}>
               <div
                 className="absolute bg-[repeating-linear-gradient(#6C9FCB_0_1px,transparent_1px_4px)] opacity-70"
                 style={{ left: (m.left + m.gutter) * scale, right: m.right * scale, top: m.top * scale, bottom: m.bottom * scale }}
@@ -655,12 +655,12 @@ export function WatermarkDialog({ t, onClose, onApply }: { t: Strings; onClose()
               type="button"
               title={`#${c}`}
               onClick={() => setColor(c)}
-              className={`h-5 w-5 rounded-sm border ${color === c ? 'border-[#083B69] ring-2 ring-[#6C9FCB]' : 'border-slate-300'}`}
+              className={`h-5 w-5 rounded-sm border ${color === c ? 'border-ink ring-2 ring-[#6C9FCB]' : 'border-slate-300'}`}
               style={{ background: `#${c}` }}
             />
           ))}
         </div>
-        <div className="flex h-28 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
+        <div className="paper flex h-28 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-surface">
           <span className={`whitespace-nowrap text-[22px] font-semibold ${diagonal ? '-rotate-[35deg]' : ''}`} style={{ color: `#${color}` }}>
             {text}
           </span>
@@ -694,7 +694,7 @@ export function CaptionDialog({ t, onClose, onApply }: { t: Strings; onClose(): 
       }
     >
       <div className="flex flex-col gap-3">
-        <div className="rounded-md border border-slate-200 bg-[#F7F8FB] px-3 py-2 text-[14px] text-slate-800">
+        <div className="rounded-md border border-slate-200 bg-bar px-3 py-2 text-[14px] text-slate-800">
           {labelText} {format === 'ARABIC' ? '1' : format === 'ALPHABETIC' ? 'A' : format === 'alphabetic' ? 'a' : format === 'ROMAN' ? 'I' : 'i'}
           {text ? `: ${text}` : ''}
         </div>
@@ -819,7 +819,7 @@ export function CrossReferenceDialog({
                   onApply([['insert.crossReference', { to, target: target(item), show }]]);
                   onClose();
                 }}
-                className={`block w-full truncate px-3 py-1.5 text-left ${pick === item ? 'bg-[#376FA3]/15 text-[#083B69]' : 'hover:bg-slate-50'}`}
+                className={`block w-full truncate px-3 py-1.5 text-left ${pick === item ? 'bg-brand/15 text-ink' : 'hover:bg-slate-50'}`}
               >
                 {item}
               </button>
@@ -896,7 +896,7 @@ export function BookmarkDialog({
                 key={n}
                 type="button"
                 onClick={() => setName(n)}
-                className={`block w-full truncate px-3 py-1.5 text-left ${name === n ? 'bg-[#376FA3]/15 text-[#083B69]' : 'hover:bg-slate-50'}`}
+                className={`block w-full truncate px-3 py-1.5 text-left ${name === n ? 'bg-brand/15 text-ink' : 'hover:bg-slate-50'}`}
               >
                 {n}
               </button>
@@ -989,7 +989,7 @@ export function DateTimeDialog({ t, onClose, onApply }: { t: Strings; onClose():
               type="button"
               onClick={() => setPick(f)}
               onDoubleClick={() => insert(f)}
-              className={`block w-full px-3 py-1.5 text-left ${pick === f ? 'bg-[#376FA3]/15 text-[#083B69]' : 'hover:bg-slate-50'}`}
+              className={`block w-full px-3 py-1.5 text-left ${pick === f ? 'bg-brand/15 text-ink' : 'hover:bg-slate-50'}`}
             >
               {formatDate(f, now)}
             </button>
@@ -1054,8 +1054,8 @@ export function ProtectDialog({
     >
       <div className="flex flex-col gap-3">
         <p className="text-slate-600">{t.protectExplain}</p>
-        {!isWordFile && <p className="rounded-md bg-[#FFF2CC] px-3 py-2 text-[12px] text-slate-700">{t.protectWordOnly}</p>}
-        {encrypted && <p className="rounded-md bg-[#E2EFDA] px-3 py-2 text-[12px] text-slate-700">{t.isProtected}</p>}
+        {!isWordFile && <p className="rounded-md bg-amber-100 px-3 py-2 text-[12px] text-slate-700">{t.protectWordOnly}</p>}
+        {encrypted && <p className="rounded-md bg-emerald-50 px-3 py-2 text-[12px] text-slate-700">{t.isProtected}</p>}
         <label className="flex flex-col gap-1">
           <span className="font-medium text-slate-800">{t.password}</span>
           <input autoFocus type="password" value={pw} onChange={(e) => setPw(e.target.value)} className={field} />
@@ -1255,7 +1255,7 @@ export function ThesaurusDialog({
         <p className="text-slate-600">{t.thesaurusPick}</p>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="text-[15px] font-semibold text-[#083B69]">{r.word}</p>
+          <p className="text-[15px] font-semibold text-ink">{r.word}</p>
           {r.synonyms.length === 0 ? (
             <p className="text-slate-600">{t.noSynonyms}</p>
           ) : (
@@ -1267,7 +1267,7 @@ export function ThesaurusDialog({
                     key={s}
                     type="button"
                     onClick={() => replace(s)}
-                    className="rounded-full border border-slate-300 bg-white px-3 py-1 text-[13px] text-slate-700 hover:border-[#6C9FCB] hover:bg-[#6C9FCB]/15"
+                    className="rounded-full border border-slate-300 bg-surface px-3 py-1 text-[13px] text-slate-700 hover:border-[#6C9FCB] hover:bg-[#6C9FCB]/15"
                   >
                     {s}
                   </button>
@@ -1349,13 +1349,13 @@ export function PrintPreview({
       }
     >
       <div className="flex flex-col items-center gap-3">
-        <div className="relative bg-[#E9EEF5] p-4">
+        <div className="relative bg-desk p-4">
           <canvas
             ref={canvas}
-            className="block bg-white shadow-[0_1px_3px_rgba(8,59,105,0.18),0_4px_14px_rgba(8,59,105,0.08)]"
+            className="paper block bg-surface shadow-[0_1px_3px_rgba(8,59,105,0.18),0_4px_14px_rgba(8,59,105,0.08)]"
             style={{ width: size.width * cssScale, height: size.height * cssScale }}
           />
-          {busy && <Loader2 className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 animate-spin text-[#376FA3]" />}
+          {busy && <Loader2 className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 animate-spin text-brand" />}
         </div>
         <div className="flex items-center gap-2">
           <button type="button" disabled={page === 0} onClick={() => setPage((p) => p - 1)} className="rounded p-1 hover:bg-slate-100 disabled:opacity-30" aria-label={t.previousPage}>

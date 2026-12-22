@@ -33,7 +33,6 @@ pub fn open_doc_window(app: tauri::AppHandle, doc: u32, title: String, x: f64, y
         .min_inner_size(800.0, 560.0)
         // The window's top-left a little up and left of the pointer, so the tab lands under it.
         .position((x - 120.0).max(0.0), (y - 20.0).max(0.0))
-        .theme(Some(tauri::Theme::Light))
         .visible(false)
         .build()
         .map_err(|e| e.to_string())?;

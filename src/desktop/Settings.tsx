@@ -5,10 +5,11 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { getVersion } from '@tauri-apps/api/app';
-import { Check, ChevronDown, Info, Settings as SettingsIcon } from 'lucide-react';
+import { Check, ChevronDown, Info, Monitor, Moon, Settings as SettingsIcon, Sun } from 'lucide-react';
 import { FloatingPanel } from './ribbonParts';
 import { Modal, PrimaryButton } from './Dialogs';
 import type { Strings } from './strings';
+import { THEME_CHOICES, setDarkPages, setTheme, useTheme } from './theme';
 import notices from '../../THIRD-PARTY-NOTICES.md?raw';
 
 const AUTOSAVE_KEY = 'lithora_autosave_secs';
@@ -80,6 +81,7 @@ interface MenuProps {
 
 export function SettingsMenu({ t, autosave, onAutosave, updateCheck, onUpdateCheck, snap, onSnap, labelClass }: MenuProps) {
   const [open, setOpen] = useState(false);
+  const theme = useTheme();
   const [about, setAbout] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const close = React.useCallback(() => setOpen(false), []);
@@ -92,16 +94,47 @@ export function SettingsMenu({ t, autosave, onAutosave, updateCheck, onUpdateChe
         title={t.settings}
         onClick={() => setOpen((o) => !o)}
         className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium hover:bg-slate-100 ${
-          open ? 'bg-[#376FA3]/15 text-[#083B69]' : 'text-slate-700'
+          open ? 'bg-brand/15 text-ink' : 'text-slate-700'
         }`}
       >
-        <SettingsIcon className="h-4 w-4 text-[#376FA3]" /> <span className={labelClass}>{t.settings}</span>
+        <SettingsIcon className="h-4 w-4 text-brand" /> <span className={labelClass}>{t.settings}</span>
         <ChevronDown className="h-3 w-3 opacity-60" />
       </button>
       {open && button.current && (
         <FloatingPanel anchor={button.current} onClose={close}>
           <div className="w-72 p-1">
-            <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-[#376FA3]">{t.autosave}</p>
+            <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-brand">{t.appearance}</p>
+            <div role="radiogroup" aria-label={t.appearance} className="mt-2 flex gap-1 rounded-lg bg-slate-100 p-1">
+              {THEME_CHOICES.map((c) => {
+                const Icon = { system: Monitor, light: Sun, dark: Moon }[c];
+                const on = theme.choice === c;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setTheme(c)}
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-1 py-1.5 text-[12.5px] ${
+                      on ? 'bg-surface font-medium text-ink shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" /> {{ system: t.themeSystem, light: t.themeLight, dark: t.themeDark }[c]}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 px-1 text-[12px] leading-snug text-slate-500">{t.themeSystemHint}</p>
+            {theme.dark && (
+              <>
+                <label className="mt-1 flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-[13px] text-slate-700 hover:bg-slate-100">
+                  <input type="checkbox" checked={theme.darkPages} onChange={(e) => setDarkPages(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
+                  <span>{t.darkPages}</span>
+                </label>
+                <p className="px-1 text-[12px] leading-snug text-slate-500">{t.darkPagesHint}</p>
+              </>
+            )}
+            <p className="mt-3 border-t border-slate-200 px-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-brand">{t.autosave}</p>
             <p className="mt-1 px-1 text-[12px] leading-snug text-slate-500">{t.autosaveHint}</p>
             <div role="radiogroup" aria-label={t.autosave} className="mt-2 flex flex-col">
               {AUTOSAVE_OPTIONS.map(([seconds, key]) => {
@@ -114,29 +147,29 @@ export function SettingsMenu({ t, autosave, onAutosave, updateCheck, onUpdateChe
                     aria-checked={on}
                     onClick={() => onAutosave(seconds)}
                     className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] ${
-                      on ? 'bg-[#376FA3]/12 font-medium text-[#083B69]' : 'text-slate-700 hover:bg-slate-100'
+                      on ? 'bg-brand/12 font-medium text-ink' : 'text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <span className="flex h-4 w-4 items-center justify-center">{on && <Check className="h-3.5 w-3.5 text-[#376FA3]" />}</span>
+                    <span className="flex h-4 w-4 items-center justify-center">{on && <Check className="h-3.5 w-3.5 text-brand" />}</span>
                     {t[key]}
                     {seconds === AUTOSAVE_DEFAULT && <span className="ml-auto text-[11px] text-slate-400">{t.defaultMark}</span>}
                   </button>
                 );
               })}
             </div>
-            <p className="mt-3 border-t border-slate-200 px-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-[#376FA3]">{t.snapping}</p>
+            <p className="mt-3 border-t border-slate-200 px-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-brand">{t.snapping}</p>
             <label className="mt-1 flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-[13px] text-slate-700 hover:bg-slate-100">
-              <input type="checkbox" checked={snap} onChange={(e) => onSnap(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#376FA3]" />
+              <input type="checkbox" checked={snap} onChange={(e) => onSnap(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
               <span>{t.snapToGuides}</span>
             </label>
             <p className="px-1 text-[12px] leading-snug text-slate-500">{t.snapHint}</p>
-            <p className="mt-3 border-t border-slate-200 px-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-[#376FA3]">{t.updates}</p>
+            <p className="mt-3 border-t border-slate-200 px-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-brand">{t.updates}</p>
             <label className="mt-1 flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-[13px] text-slate-700 hover:bg-slate-100">
               <input
                 type="checkbox"
                 checked={updateCheck}
                 onChange={(e) => onUpdateCheck(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#376FA3]"
+                className="mt-0.5 h-4 w-4 accent-brand"
               />
               <span>{t.autoUpdateCheck}</span>
             </label>
@@ -149,7 +182,7 @@ export function SettingsMenu({ t, autosave, onAutosave, updateCheck, onUpdateChe
               }}
               className="mt-3 flex w-full items-center gap-2 rounded-md border-t border-slate-200 px-2 pb-1.5 pt-3 text-left text-[13px] text-slate-700 hover:bg-slate-100"
             >
-              <Info className="h-4 w-4 text-[#376FA3]" /> {t.about}
+              <Info className="h-4 w-4 text-brand" /> {t.about}
             </button>
           </div>
         </FloatingPanel>
@@ -162,7 +195,7 @@ export function SettingsMenu({ t, autosave, onAutosave, updateCheck, onUpdateChe
 function AboutSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-3">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#376FA3]">{title}</h3>
+      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-brand">{title}</h3>
       <p className="mt-1 leading-snug">{children}</p>
     </section>
   );
@@ -176,7 +209,7 @@ export function AboutDialog({ t, onClose }: { t: Strings; onClose(): void }) {
   }, []);
   return (
     <Modal title={t.about} onClose={onClose} width="w-[560px]" footer={<PrimaryButton onClick={onClose}>OK</PrimaryButton>}>
-      <p className="text-[15px] font-semibold text-[#083B69]">Lithora</p>
+      <p className="text-[15px] font-semibold text-ink">Lithora</p>
       {version && <p className="text-slate-500">{t.aboutVersion.replace('{version}', version)}</p>}
       <p className="mt-2 leading-snug">{t.aboutLicense}</p>
       <AboutSection title={t.aboutWarrantyTitle}>{t.aboutWarranty}</AboutSection>

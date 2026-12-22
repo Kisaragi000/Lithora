@@ -44,7 +44,7 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
       role="menu"
       onContextMenu={(e) => e.preventDefault()}
       onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-[150] min-w-[220px] max-w-[320px] rounded-lg border border-slate-200 bg-white py-1 text-[13px] shadow-xl"
+      className="fixed z-[150] min-w-[220px] max-w-[320px] rounded-lg border border-slate-200 bg-surface py-1 text-[13px] shadow-xl"
       style={{ left: pos.left, top: pos.top }}
     >
       {items.map((item, i) =>
@@ -61,10 +61,10 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
               item.onClick();
             }}
             className={`flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#6C9FCB]/15 disabled:pointer-events-none disabled:opacity-40 ${
-              item.strong ? 'font-semibold text-[#083B69]' : item.muted ? 'text-slate-500' : 'text-slate-700'
+              item.strong ? 'font-semibold text-ink' : item.muted ? 'text-slate-500' : 'text-slate-700'
             }`}
           >
-            <span className="flex w-4 shrink-0 justify-center text-[#376FA3]">{item.icon}</span>
+            <span className="flex w-4 shrink-0 justify-center text-brand">{item.icon}</span>
             <span className="truncate">{item.label}</span>
             {item.hint && <span className="ml-auto pl-4 text-[11px] text-slate-400">{item.hint}</span>}
           </button>

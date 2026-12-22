@@ -163,7 +163,7 @@ export function SidePanel({
       onClick={() => onKind(k)}
       title={label}
       className={`inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-medium ${
-        kind === k ? 'shrink-0 bg-[#376FA3]/15 text-[#083B69]' : 'text-slate-600 hover:text-[#083B69]'
+        kind === k ? 'shrink-0 bg-brand/15 text-ink' : 'text-slate-600 hover:text-ink'
       }`}
     >
       <span className="shrink-0">{icon}</span>
@@ -182,7 +182,7 @@ export function SidePanel({
   const { done, undone } = history;
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-white">
+    <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-surface">
       <div className="flex items-center gap-1 border-b border-slate-200 px-2 py-1.5">
         {tab('history', t.history, <HistoryIcon className="h-4 w-4" />)}
         {tab('comments', t.comments, <MessageSquare className="h-4 w-4" />)}
@@ -202,7 +202,7 @@ export function SidePanel({
                 type="button"
                 onClick={() => done.length > 0 && onUndoTo(done.length)}
                 className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left ${
-                  done.length === 0 ? 'bg-[#376FA3]/15 font-medium text-[#083B69]' : 'text-slate-700 hover:bg-slate-100'
+                  done.length === 0 ? 'bg-brand/15 font-medium text-ink' : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 <RotateCcw className="h-3.5 w-3.5 shrink-0 opacity-60" />
@@ -215,7 +215,7 @@ export function SidePanel({
                   type="button"
                   onClick={() => i < done.length - 1 && onUndoTo(done.length - 1 - i)}
                   className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left ${
-                    i === done.length - 1 ? 'bg-[#376FA3]/15 font-medium text-[#083B69]' : 'text-slate-700 hover:bg-slate-100'
+                    i === done.length - 1 ? 'bg-brand/15 font-medium text-ink' : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   <span className="w-5 shrink-0 text-right text-[11px] tabular-nums text-slate-400">{i + 1}</span>
@@ -246,7 +246,7 @@ export function SidePanel({
               <li key={c.id} className={`rounded-lg border p-2.5 ${c.resolved ? 'border-slate-200 bg-slate-50 opacity-70' : 'border-[#6C9FCB]/50 bg-[#B9AEDC]/10'}`}>
                 <button type="button" className="block w-full text-left" onClick={() => c.anchor && onCommand('caret.set', { pos: c.anchor })}>
                   <div className="flex items-baseline gap-2">
-                    <span className="truncate text-[13px] font-semibold text-[#083B69]">{c.author || '—'}</span>
+                    <span className="truncate text-[13px] font-semibold text-ink">{c.author || '—'}</span>
                     <span className="ml-auto shrink-0 text-[11px] text-slate-500">{when(c.date)}</span>
                   </div>
                   <p className="mt-1 whitespace-pre-wrap text-[13px] text-slate-800">{c.text}</p>
@@ -254,20 +254,20 @@ export function SidePanel({
                 {replies(c.id).map((r) => (
                   <div key={r.id} className="mt-2 border-l-2 border-[#6C9FCB]/50 pl-2">
                     <div className="flex items-baseline gap-2">
-                      <span className="truncate text-[12px] font-semibold text-[#376FA3]">{r.author || '—'}</span>
+                      <span className="truncate text-[12px] font-semibold text-brand">{r.author || '—'}</span>
                       <span className="ml-auto shrink-0 text-[11px] text-slate-500">{when(r.date)}</span>
                     </div>
                     <p className="whitespace-pre-wrap text-[13px] text-slate-800">{r.text}</p>
                   </div>
                 ))}
                 <div className="mt-2 flex gap-1">
-                  <button type="button" onClick={() => onReply(c.id)} className="rounded px-1.5 py-0.5 text-[12px] text-[#376FA3] hover:bg-[#6C9FCB]/15">
+                  <button type="button" onClick={() => onReply(c.id)} className="rounded px-1.5 py-0.5 text-[12px] text-brand hover:bg-[#6C9FCB]/15">
                     {t.reply}
                   </button>
                   <button
                     type="button"
                     onClick={() => onCommand('review.resolveComment', { id: c.id, value: !c.resolved })}
-                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[12px] text-[#376FA3] hover:bg-[#6C9FCB]/15"
+                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[12px] text-brand hover:bg-[#6C9FCB]/15"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" /> {c.resolved ? t.reopen : t.resolve}
                   </button>

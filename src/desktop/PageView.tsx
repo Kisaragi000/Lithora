@@ -1379,7 +1379,7 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
     <div
       ref={scroller}
       onScroll={reportPage}
-      className="relative flex-1 overflow-auto bg-[#E9EEF5] outline-none"
+      className="relative flex-1 overflow-auto bg-desk outline-none"
       onMouseDown={(e) => {
         // Clicking the grey area keeps the keyboard in the document; a drag from it draws a box
         // around objects.
@@ -1403,7 +1403,7 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
           <div
             key={i}
             data-page={i}
-            className="relative shrink-0 bg-white shadow-[0_1px_3px_rgba(8,59,105,0.18),0_4px_14px_rgba(8,59,105,0.08)]"
+            className="paper paper-page relative shrink-0 bg-surface shadow-[0_1px_3px_rgba(8,59,105,0.18),0_4px_14px_rgba(8,59,105,0.08)]"
             style={{
               width: page.width * pxPerPt,
               height: page.height * pxPerPt,
@@ -1452,7 +1452,7 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
             {tableDrag?.page === i && (tableDrag.spot.kind === 'column' || tableDrag.spot.kind === 'row') && (
               // The border's new place while it is dragged.
               <div
-                className="pointer-events-none absolute border-[#376FA3]"
+                className="pointer-events-none absolute border-brand"
                 style={
                   tableDrag.spot.kind === 'column'
                     ? { left: (tableDrag.spot.x0 + tableDrag.toX - tableDrag.x) * pxPerPt, top: tableDrag.spot.y0 * pxPerPt, height: (tableDrag.spot.y1 - tableDrag.spot.y0) * pxPerPt, borderLeftWidth: 1, borderStyle: 'dashed' }
@@ -1474,7 +1474,7 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
                 {(tableDrag.spot.kind === 'corner' || tableDrag.spot.kind === 'moveTable') && (
                   // Where the table goes, or how big it gets.
                   <div
-                    className="pointer-events-none absolute z-10 border border-dashed border-[#376FA3] bg-[#6C9FCB]/10"
+                    className="pointer-events-none absolute z-10 border border-dashed border-brand bg-[#6C9FCB]/10"
                     style={(() => {
                       const { left, top, right, bottom } = dragBorder.table;
                       const [dx, dy] = [tableDrag.toX - tableDrag.x, tableDrag.toY - tableDrag.y];
@@ -1548,7 +1548,7 @@ export const PageView = forwardRef<PageViewHandle, PageViewProps>(function PageV
             {cursor?.page === i && (
               <div
                 ref={cursorEl}
-                className="lithora-caret pointer-events-none absolute w-[2px] bg-[#083B69]"
+                className="lithora-caret pointer-events-none absolute w-[2px] bg-action"
                 style={{
                   left: cursor.x * pxPerPt,
                   top: cursor.y * pxPerPt,

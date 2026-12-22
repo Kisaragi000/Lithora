@@ -1,5 +1,126 @@
 @import "tailwindcss";
 
+/* The interface's own colors. Use these (and Tailwind's slate, red, amber, emerald and sky) for
+   anything that isn't on a page, so that it follows the dark theme below. */
+@theme {
+  --color-ink: #083B69;
+  --color-brand: #376FA3;
+  --color-action: #083B69;
+  --color-action-hover: #0B4A84;
+  --color-surface: #ffffff;
+  --color-desk: #E9EEF5;
+  --color-bar: #F7F8FB;
+  --color-tabs: #EEF1F6;
+  --color-ivory: #FBF8F0;
+  --color-plum: #5B4B9A;
+  --color-plum-deep: #3F3270;
+  --color-pdf: #B4463C;
+  /* Over the window, behind a dialog. */
+  --color-scrim: rgba(8, 59, 105, 0.25);
+}
+
+/* The dark theme (theme.ts puts data-theme on <html>). The slate scale is turned around: low
+   numbers are still backgrounds and borders, high ones still text. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-scrim: rgba(3, 7, 12, 0.6);
+  --color-ink: #CFE1F3;
+  --color-brand: #8DB9E2;
+  --color-action: #2F6699;
+  --color-action-hover: #3A78B0;
+  --color-surface: #1B222B;
+  --color-desk: #11161C;
+  --color-bar: #161D25;
+  --color-tabs: #131920;
+  --color-ivory: #202833;
+  --color-plum: #C5BAEC;
+  --color-plum-deep: #DDD6F7;
+  --color-pdf: #E58076;
+  --color-slate-50: #212A34;
+  --color-slate-100: #27313C;
+  --color-slate-200: #333F4C;
+  --color-slate-300: #465463;
+  --color-slate-400: #8593A4;
+  --color-slate-500: #9CA9B8;
+  --color-slate-600: #B6C1CD;
+  --color-slate-700: #CDD6DF;
+  --color-slate-800: #E1E7EE;
+  --color-slate-900: #F2F5F9;
+  --color-red-50: #3A2023;
+  --color-red-200: #6E343A;
+  --color-red-700: #F5A0A0;
+  --color-red-800: #FAB9B9;
+  --color-amber-50: #322911;
+  --color-amber-100: #433616;
+  --color-amber-200: #5F4B18;
+  --color-amber-300: #7B6220;
+  --color-amber-600: #E3AE45;
+  --color-amber-700: #EFC264;
+  --color-amber-800: #F4D083;
+  --color-amber-900: #F9DFA8;
+  --color-emerald-50: #17301F;
+  --color-emerald-200: #275E47;
+  --color-emerald-600: #4FC48D;
+  --color-emerald-700: #74D5A6;
+  --color-emerald-800: #9EE4C2;
+  --color-sky-50: #16293A;
+  --color-sky-200: #294D69;
+  --color-sky-800: #ABD6F4;
+}
+
+/* Paper stays white in the dark theme, and what is drawn on it keeps the light colors. */
+:root[data-theme='dark'] .paper {
+  color-scheme: light;
+  color: oklch(27.9% 0.041 260.031);
+  --color-ink: #083B69;
+  --color-brand: #376FA3;
+  --color-action: #083B69;
+  --color-action-hover: #0B4A84;
+  --color-surface: #ffffff;
+  --color-desk: #E9EEF5;
+  --color-bar: #F7F8FB;
+  --color-tabs: #EEF1F6;
+  --color-ivory: #FBF8F0;
+  --color-plum: #5B4B9A;
+  --color-plum-deep: #3F3270;
+  --color-pdf: #B4463C;
+  --color-slate-50: oklch(98.4% 0.003 247.858);
+  --color-slate-100: oklch(96.8% 0.007 247.896);
+  --color-slate-200: oklch(92.9% 0.013 255.508);
+  --color-slate-300: oklch(86.9% 0.022 252.894);
+  --color-slate-400: oklch(70.4% 0.04 256.788);
+  --color-slate-500: oklch(55.4% 0.046 257.417);
+  --color-slate-600: oklch(44.6% 0.043 257.281);
+  --color-slate-700: oklch(37.2% 0.044 257.287);
+  --color-slate-800: oklch(27.9% 0.041 260.031);
+  --color-slate-900: oklch(20.8% 0.042 265.755);
+  --color-red-50: oklch(97.1% 0.013 17.38);
+  --color-red-200: oklch(88.5% 0.062 18.334);
+  --color-red-700: oklch(50.5% 0.213 27.518);
+  --color-red-800: oklch(44.4% 0.177 26.899);
+  --color-amber-50: oklch(98.7% 0.022 95.277);
+  --color-amber-100: oklch(96.2% 0.059 95.617);
+  --color-amber-200: oklch(92.4% 0.12 95.746);
+  --color-amber-300: oklch(87.9% 0.169 91.605);
+  --color-amber-600: oklch(66.6% 0.179 58.318);
+  --color-amber-700: oklch(55.5% 0.163 48.998);
+  --color-amber-800: oklch(47.3% 0.137 46.201);
+  --color-amber-900: oklch(41.4% 0.112 45.904);
+  --color-emerald-50: oklch(97.9% 0.021 166.113);
+  --color-emerald-200: oklch(90.5% 0.093 164.15);
+  --color-emerald-600: oklch(59.6% 0.145 163.225);
+  --color-emerald-700: oklch(50.8% 0.118 165.612);
+  --color-emerald-800: oklch(43.2% 0.095 166.913);
+  --color-sky-50: oklch(97.7% 0.013 236.62);
+  --color-sky-200: oklch(90.1% 0.058 230.902);
+  --color-sky-800: oklch(44.3% 0.11 240.79);
+}
+
+/* Dark pages, for the screen only: light and dark trade places and colors keep their hue. */
+:root[data-theme='dark'][data-pages='dark'] .paper-page {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+
 @layer base {
   /* The app fills the window. The page itself never scrolls or bounces,
      only the panels inside it do. */
@@ -85,4 +206,17 @@
 }
 .lithora-slim-scroll:hover::-webkit-scrollbar-thumb:hover {
   background-color: rgba(55, 111, 163, 0.6);
+}
+
+:root[data-theme='dark'] ::-webkit-scrollbar-thumb {
+  background-color: rgba(141, 185, 226, 0.3);
+}
+:root[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(141, 185, 226, 0.5);
+}
+:root[data-theme='dark'] .lithora-slim-scroll::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+:root[data-theme='dark'] .lithora-slim-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(141, 185, 226, 0.4);
 }

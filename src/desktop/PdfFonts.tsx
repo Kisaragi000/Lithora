@@ -97,9 +97,9 @@ export function PdfFontsDialog({
             type="button"
             onClick={() => void findFile()}
             disabled={busy}
-            className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-surface px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderSearch className="h-4 w-4 text-[#376FA3]" />}
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderSearch className="h-4 w-4 text-brand" />}
             {t.pdfFindFont}
           </button>
           <PrimaryButton onClick={onClose}>{t.close}</PrimaryButton>
@@ -107,7 +107,7 @@ export function PdfFontsDialog({
       }
     >
       <p className="mb-3 flex gap-2 text-[12.5px] text-slate-600">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#376FA3]" />
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
         {t.pdfFontsIntro}
       </p>
       {fonts === null ? (
@@ -125,7 +125,7 @@ export function PdfFontsDialog({
                 ) : f.status === 'installed' || f.status === 'embedded' ? (
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                 ) : (
-                  <FileType2 className="mt-0.5 h-4 w-4 shrink-0 text-[#376FA3]" />
+                  <FileType2 className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -145,7 +145,7 @@ export function PdfFontsDialog({
                     <select
                       value={f.replaced ? f.replacement : ''}
                       onChange={(e) => void replace(f, e.target.value || null)}
-                      className="h-8 w-60 rounded-md border border-slate-300 bg-white px-2 text-[13px] text-slate-800 focus:border-[#376FA3] focus:outline-none"
+                      className="h-8 w-60 rounded-md border border-slate-300 bg-surface px-2 text-[13px] text-slate-800 focus:border-brand focus:outline-none"
                     >
                       <option value="">{f.replaced ? t.pdfAutomatic.replace(/\s*\(\{font\}\)/, '') : t.pdfAutomatic.replace('{font}', f.replacement)}</option>
                       {installed.map((name) => (
